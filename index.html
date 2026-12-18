@@ -254,6 +254,8 @@ const TKEY="bybit_virtual_trader_v1";
 const HTF = {"15":"60","60":"240","240":"D","D":"W","W":"M","M":"M"};
 const TFN = {"15":"15м","60":"1Ч","240":"4Ч","D":"1Д","W":"1Н","M":"1М"};
 let LIVE_MIN=50; // порог живого сигнала: 50 строгий (бэктест), 30 мягкий
+const BG_MODE=/[?&]bg=1/.test(location.search); // страница, запущенная фоновым сервисом APK
+const NATIVE=!!window.AndroidBridge;             // запущено внутри APK
 let state = { tf:"60", amount:40, filter:"ALL", active:"ALL", sortK:"score", sortDir:-1, data:[], auto:null, priceTimer:null, loading:false,
   mtf:false, seen:new Set(), history:loadHistory(), lastScanTs:0, btRunning:false, btResult:null, trader:loadTrader(), detail:null };
 
@@ -1223,7 +1225,12 @@ async function scan(){
       }
       localStorage.setItem("bybit_oi_snap",JSON.stringify(now));
     }catch(e){}
-    state.data=out; updateStats(); render(); saveHistory(); out.forEach(notify); traderTick(out); renderTrader();
+    state.data=out; updateStats(); render(); saveHistory();
+    if(!BG_MODE) out.forEach(notify);
+    // В APK торгует только фоновый сервис (BG_MODE), UI лишь показывает его состояние.
+    if(BG_MODE || !NATIVE){ if(BG_MODE) state.trader=loadTrader(); traderTick(out); }
+    else state.trader=loadTrader();
+    renderTrader();
     $("s-time").textContent=fmtTime(new Date());
     $("hint").textContent="Готово: "+out.length+" монет"+(state.mtf?" · МТФ "+TFN[state.tf]+"/"+TFN[HTF[state.tf]]:"")+" · источник: "+DATA_SOURCE+(out.some(a=>a.mover)?" · 🔥 активных (движение 24ч): "+out.filter(a=>a.mover).length:"")+". Нажми на строку для разбора.";
     if(!out.length) showErr("Не удалось загрузить свечи ни с Bybit, ни с запасного Binance. Проверь интернет и попробуй ещё раз.");
@@ -1482,7 +1489,10 @@ $("auto").onclick=()=>{
     $("auto").textContent="Авто: вкл"; scan();
   }
 };
-scan(); // авто-запуск при открытии
+if(BG_MODE){ // фоновая страница сервиса: без интерфейса, только торговый цикл
+  if(document.documentElement) document.documentElement.style.display="none";
+  scan(); setInterval(scan,60000);
+}else scan(); // авто-запуск при открытии
 </script>
 </body>
 </html>
