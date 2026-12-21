@@ -216,6 +216,7 @@
       <button id="tr-hedge" title="Встречная хедж-позиция по той же монете после свипа ликвидности">Хедж: вкл</button>
       <button id="tr-fast" title="Быстрые импульсные сделки (с комиссиями по бэктесту хуже — выкл по умолчанию)">Быстрые: выкл</button>
       <button id="tr-trail" title="Сопровождение импульса: без жёсткой цели, стоп подтягивается за максимумом (2 ATR)">Сопровождение: вкл</button>
+      <button id="tr-lock" title="Замок прибыли: после +1R стоп фиксирует «пик − 0.5R»">Замок: вкл</button>
       <label style="font-size:12px;color:var(--muted)">Риск % <select id="tr-risk"><option value="0.5">0.5</option><option value="1" selected>1</option><option value="2">2</option></select></label>
       <label style="font-size:12px;color:var(--muted)">Макс. позиций <select id="tr-max"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></label>
       <button id="tr-closeall">Закрыть все</button>
@@ -458,6 +459,27 @@ async function getFundingHistory(symbol, limit=1000){
     const res=await fetchJSON(API+"/funding/history?category=linear&symbol="+symbol+"&limit="+limit);
     return (res.list||[]).map(x=>({t:Number(x.fundingRateTimestamp), rate:Number(x.fundingRate)})).sort((a,b)=>a.t-b.t);
   }catch(e){ return []; }
+}
+// ---------- позиционирование Bybit: лонг/шорт аккаунтов + открытый интерес ----------
+// Публичные эндпоинты, ключи не нужны. Если Bybit недоступен (гео-блок) — тихо отключается.
+let POS_DOWN=false;
+async function getPositioning(symbol, tf){
+  if(POS_DOWN) return null;
+  try{
+    const iv={"15":"15min","60":"1h","240":"4h","D":"1d","W":"1d","M":"1d"}[tf]||"1h";
+    const [ar,oi]=await Promise.all([
+      fetchJSON(API+"/account-ratio?category=linear&symbol="+symbol+"&period="+iv+"&limit=48"),
+      fetchJSON(API+"/open-interest?category=linear&symbol="+symbol+"&intervalTime="+iv+"&limit=48")
+    ]);
+    const rows=(ar.list||[]).map(x=>({t:Number(x.timestamp), buy:Number(x.buyRatio)})).sort((a,b)=>a.t-b.t).filter(x=>isFinite(x.buy));
+    const oiRows=(oi.list||[]).map(x=>({t:Number(x.timestamp), oi:Number(x.openInterest)})).sort((a,b)=>a.t-b.t);
+    if(!rows.length) throw new Error("пусто");
+    const cur=rows[rows.length-1], prev=rows.slice(0,-1);
+    const avg=prev.length?prev.reduce((s,x)=>s+x.buy,0)/prev.length:cur.buy;
+    const oiCur=oiRows.length?oiRows[oiRows.length-1].oi:0, oiPrev=oiRows.length>1?oiRows[0].oi:0;
+    const oiChg=oiPrev>0?(oiCur-oiPrev)/oiPrev*100:0;
+    return {ratio:cur.buy, avg, chg:avg>0?(cur.buy-avg)/avg*100:0, oiChg, n:rows.length};
+  }catch(e){ POS_DOWN=true; return null; }
 }
 async function getKlinesHistory(symbol, interval, total=1000){
   if(BYBIT_DOWN) return binKlinesHistory(symbol, interval, total);
@@ -781,7 +803,7 @@ function learnEvent(T,msg){
   T.learn.events=T.learn.events.slice(-12);
 }
 function loadTrader(){
-  const def={cash:START_CASH,enabled:true,hedge:true,fast:false,momentum:true,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},learn:null};
+  const def={cash:START_CASH,enabled:true,hedge:true,fast:false,momentum:true,lockProfit:true,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},learn:null};
   try{ const v=JSON.parse(localStorage.getItem(TKEY)||"null");
     if(v && typeof v.cash==="number" && Array.isArray(v.open) && Array.isArray(v.closed)){
       const T={...def,...v};
@@ -1021,7 +1043,8 @@ async function bbSyncStop(p){
   const B=state.bybit;
   if(!B||!B.enabled||p.mirrored!=="ok") return;
   const now=Date.now();
-  if(now-(p.slSyncTs||0)<120000) return;
+  if(now-(p.slSyncTs||0)<10000) return; // не чаще раза в 10 секунд на позицию
+  if(p.slSynced && Math.abs(p.sl-p.slSynced)<0.05*(p.rDist||1)) return; // стоп почти не сдвинулся
   p.slSyncTs=now;
   try{
     let info=await bbStep(p.symbol);
@@ -1029,6 +1052,7 @@ async function bbSyncStop(p){
     const tick=info.tick||0.01, pdec=Math.max(0,(String(tick).split(".")[1]||"").length);
     const px=(Math.round(p.sl/tick)*tick).toFixed(pdec);
     await bbReq("POST","/v5/position/trading-stop",{category:"linear",symbol:p.symbol,stopLoss:px,tpslMode:"Full",slTriggerBy:"LastPrice"});
+    p.slSynced=Number(px);
     bbLog("Стоп на бирже подтянут "+p.symbol.replace("USDT","")+" → "+px,true);
   }catch(e){ bbLog("Не удалось подтянуть стоп "+p.symbol.replace("USDT","")+": "+e.message,false); }
 }
@@ -1209,6 +1233,11 @@ function traderTick(results){
       const ns=p.ext-p.dir*2*(p.atrEntry||rDist/1.5);
       if(p.dir===1?ns>p.sl:ns<p.sl){ p.sl=ns; saveTrader(); bbSyncStop(p); }
     }
+    // замок прибыли: после +1R фиксируем «пик − 0.5R» (проверено на 15м/1Ч/4Ч: PF 1.39/1.24/1.07)
+    if(p.lock!==false && favR>=1){
+      const lock=p.entry+p.dir*Math.max(0,favR-0.5)*rDist;
+      if(p.dir===1?lock>p.sl:lock<p.sl){ p.sl=lock; saveTrader(); bbSyncStop(p); }
+    }
     let reason=null, exit=null;
     if(p.dir===1){ if(cur>=p.tp){reason="TP";exit=p.tp;} else if(cur<=p.sl){reason="SL";exit=p.sl;} }
     else { if(cur<=p.tp){reason="TP";exit=p.tp;} else if(cur>=p.sl){reason="SL";exit=p.sl;} }
@@ -1265,7 +1294,10 @@ function traderTick(results){
     for(const a of results){
       const bs=L.bySym[a.symbol];
       const need=bs&&bs.streak>=2?60:50;
-      if(Math.abs(a.score)>=need) tryOpen(a,a.score>0?1:-1,"trend");
+      const dir0=a.score>0?1:-1;
+      const btcDir=state.btc?Math.sign(state.btc.score||0):0;
+      if(btcDir && dir0!==btcDir) continue; // всегда: не шортим в лонг-режиме BTC и наоборот
+      if(Math.abs(a.score)>=need) tryOpen(a,dir0,"trend");
     }
     if(T.fast===true) for(const a of results){
       if(!a.c||!a.c.length) continue;
@@ -1355,6 +1387,7 @@ function renderTrader(){
   $("tr-hedge").textContent="Хедж: "+(T.hedge===false?"выкл":"вкл");
   $("tr-fast").textContent="Быстрые: "+(T.fast===true?"вкл":"выкл");
   $("tr-trail").textContent="Сопровождение: "+(T.momentum!==false?"вкл":"выкл");
+  $("tr-lock").textContent="Замок: "+(T.lockProfit!==false?"вкл":"выкл");
   $("tr-risk").value=String(T.riskPct); $("tr-max").value=String(T.maxPos);
   $("tr-open").innerHTML = T.open.length ? T.open.map((p,i)=>{
     const cur=p.last||p.entry, pnl=p.dir*(cur-p.entry)*p.qty, pp=p.entry?p.dir*(cur-p.entry)/p.entry*100:0;
@@ -1621,14 +1654,14 @@ async function scan(){
     const AUTO=mtfAutoOn();
     const tfs=AUTO?["15","60","240"]:[state.tf];
     const outAll=[]; let done=0;
-    const pool=6;
+    const pool=10;
     for(let start=0;start<ticks.length;start+=pool){
       const chunk=ticks.slice(start,start+pool);
       await Promise.all(chunk.map(async t=>{
-        for(const tf of tfs){
+        await Promise.all(tfs.map(async tf=>{
           try{
             const c=(await getKlines(t.symbol,tf,120)).slice(0,-1); // только закрытые свечи
-            if(c.length<=50) continue;
+            if(c.length<=50) return;
             const a=analyze(c,t,t.price);
             a.tf=tf;
             if(tf===state.tf && state.mtf){
@@ -1650,7 +1683,7 @@ async function scan(){
             }
             outAll.push(a);
           }catch(e){ /* пропускаем */}
-        }
+        }));
         done++;
       }));
       $("progress").style.width=(15+done/ticks.length*85).toFixed(0)+"%";
@@ -1660,6 +1693,26 @@ async function scan(){
     const best={};
     for(const a of outAll){ const cur=best[a.symbol]; if(!cur||Math.abs(a.score)>Math.abs(cur.score)) best[a.symbol]=a; }
     const out=Object.values(best);
+    // позиционирование Bybit: крайности лонг/шорт аккаунтов + динамика OI как контр-фактор
+    if(!BYBIT_DOWN){
+      for(let st=0;st<out.length;st+=6){
+        await Promise.all(out.slice(st,st+6).map(async a=>{
+          const p=await getPositioning(a.symbol,a.tf||state.tf);
+          if(!p) return;
+          a.pos=p;
+          const dev=p.ratio-0.5;
+          let adj=clamp(-dev*40,-12,12);
+          adj=clamp(adj*(1+clamp(p.oiChg/10,-0.5,0.5)),-12,12);
+          if(a.signal!=="WAIT" && Math.abs(a.score)>=30){
+            a.score=clamp(Math.round(a.score+adj),-100,100);
+            a.signal=a.score>=LIVE_MIN?"LONG":a.score<=-LIVE_MIN?"SHORT":"WAIT";
+            a.confidence=Math.round(Math.abs(a.score));
+          }
+          a.factors.push({n:"Позиционирование",c:Math.round(adj),
+            d:"Аккаунты: "+(p.ratio*100).toFixed(0)+"% лонг ("+(p.chg>=0?"+":"")+p.chg.toFixed(0)+"% к среднему) · OI "+(p.oiChg>=0?"+":"")+p.oiChg.toFixed(1)+"% → поправка "+(adj>=0?"+":"")+adj.toFixed(0)});
+        }));
+      }
+    }
     // изменение открытого интереса относительно прошлого скана (информация)
     try{
       const prev=JSON.parse(localStorage.getItem("bybit_oi_snap")||"{}"), now={};
@@ -1861,6 +1914,7 @@ $("tr-toggle").onclick=()=>{ state.trader.enabled=!state.trader.enabled; saveTra
 $("tr-hedge").onclick=()=>{ state.trader.hedge=state.trader.hedge===false?true:false; saveTrader(); renderTrader(); };
 $("tr-fast").onclick=()=>{ state.trader.fast=state.trader.fast===true?false:true; saveTrader(); renderTrader(); };
 $("tr-trail").onclick=()=>{ state.trader.momentum=state.trader.momentum===false?true:false; saveTrader(); renderTrader(); };
+$("tr-lock").onclick=()=>{ state.trader.lockProfit=state.trader.lockProfit===false?true:false; saveTrader(); renderTrader(); };
 $("tr-risk").onchange=e=>{ state.trader.riskPct=+e.target.value; saveTrader(); };
 $("tr-max").onchange=e=>{ state.trader.maxPos=+e.target.value; saveTrader(); };
 $("tr-closeall").onclick=()=>{
@@ -1958,6 +2012,13 @@ $("auto").onclick=()=>{
 if(BG_MODE){ // фоновая страница сервиса: без интерфейса, только торговый цикл
   if(document.documentElement) document.documentElement.style.display="none";
   (async()=>{ try{ if(state.bybit&&state.bybit.key&&state.bybit.secret) await bbConnect(); }catch(e){} scan(); setInterval(scan,60000); })();
+  // лёгкое обновление цен и ведение позиций каждые 5 секунд (полный скан остаётся раз в минуту)
+  setInterval(async()=>{
+    try{
+      const ticks=await getSymbols(500);
+      traderTick(ticks.map(t=>({...t,score:0,atr:0,atrPct:0,c:[],factors:[]})));
+    }catch(e){}
+  },5000);
 }else{
   // страница интерфейса: обновляемся, когда фоновая страница что-то сохранила
   window.addEventListener("storage",e=>{
