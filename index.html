@@ -250,12 +250,12 @@ const $  = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 
 const HKEY="bybit_signals_history_v1";
-const TKEY="bybit_virtual_trader_v1";
+const TKEY="bybit_virtual_trader_v2"; // v2: новый старт $100
 const HTF = {"15":"60","60":"240","240":"D","D":"W","W":"M","M":"M"};
 const TFN = {"15":"15м","60":"1Ч","240":"4Ч","D":"1Д","W":"1Н","M":"1М"};
 let LIVE_MIN=50; // порог живого сигнала: 50 строгий (бэктест), 30 мягкий
-const BG_MODE=/[?&]bg=1/.test(location.search); // страница, запущенная фоновым сервисом APK
-const NATIVE=!!window.AndroidBridge;             // запущено внутри APK
+const BG_MODE=typeof location!=="undefined" && /[?&]bg=1/.test(location.search); // страница, запущенная фоновым сервисом APK
+const NATIVE=typeof window!=="undefined" && !!window.AndroidBridge;             // запущено внутри APK
 let state = { tf:"60", amount:40, filter:"ALL", active:"ALL", sortK:"score", sortDir:-1, data:[], auto:null, priceTimer:null, loading:false,
   mtf:false, seen:new Set(), history:loadHistory(), lastScanTs:0, btRunning:false, btResult:null, trader:loadTrader(), detail:null };
 
@@ -747,7 +747,7 @@ function learnEvent(T,msg){
   T.learn.events=T.learn.events.slice(-12);
 }
 function loadTrader(){
-  const def={cash:1000,enabled:true,hedge:true,fast:false,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},learn:null};
+  const def={cash:100,start:100,enabled:true,hedge:true,fast:false,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},learn:null};
   try{ const v=JSON.parse(localStorage.getItem(TKEY)||"null");
     if(v && typeof v.cash==="number" && Array.isArray(v.open) && Array.isArray(v.closed)){
       const T={...def,...v};
@@ -895,7 +895,7 @@ async function tryImportBot(){
 }
 function renderTrader(){
   const T=state.trader; if(!T || !$("tr-stats")) return;
-  const eq=traderEquity(), upnl=eq-T.cash, totalPnl=T.cash-1000+upnl;
+  const eq=traderEquity(), upnl=eq-T.cash, totalPnl=T.cash-(T.start||100)+upnl;
   const wins=T.closed.filter(c=>c.pnl>0).length;
   const card=(t,v,c,id)=>'<div class="stat"'+(id?' id="'+id+'" style="cursor:pointer"':'')+'><b style="'+(c?"color:"+c:"")+'">'+v+'</b><span>'+t+'</span></div>';
   $("tr-stats").innerHTML=
@@ -1426,7 +1426,8 @@ let trResetArm=false;
 $("tr-reset").onclick=e=>{
   if(!trResetArm){ trResetArm=true; e.target.textContent="Точно сбросить? Нажми ещё раз"; setTimeout(()=>{trResetArm=false; e.target.textContent="Сбросить счёт";},4000); return; }
   trResetArm=false; e.target.textContent="Сбросить счёт";
-  state.trader={cash:1000,enabled:true,hedge:state.trader.hedge!==false,fast:state.trader.fast===true,riskPct:state.trader.riskPct,maxPos:state.trader.maxPos,open:[],closed:[],cooldowns:{},learn:initLearn([]),_v2:1};
+  const start=state.trader.start||100;
+  state.trader={cash:start,start,enabled:true,hedge:state.trader.hedge!==false,fast:state.trader.fast===true,riskPct:state.trader.riskPct,maxPos:state.trader.maxPos,open:[],closed:[],cooldowns:{},learn:initLearn([]),_v2:1};
   saveTrader(); renderTrader();
 };
 $("bt-export").onclick=exportBacktest;
