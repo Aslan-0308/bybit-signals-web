@@ -80,7 +80,23 @@
   @keyframes slide{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
   .mtf-tag{color:var(--green)} .mtf-tag.bad{color:var(--red)}
   #h-stats{color:var(--yellow);font-size:12.5px;margin:6px 0 10px}
-  @media(max-width:520px){ th:nth-child(4),td:nth-child(4),th:nth-child(6),td:nth-child(6){display:none} .conf{display:none} }
+  details{margin-top:8px}
+  details summary{list-style:none;cursor:pointer;font-size:11px;color:var(--muted);padding:4px 0;user-select:none}
+  details summary::before{content:"▸ ";color:var(--yellow)}
+  details[open] summary::before{content:"▾ "}
+  details summary::-webkit-details-marker{display:none}
+  td button{padding:4px 8px;font-size:11.5px;border-radius:6px}
+  .row{gap:6px}
+  .row button, .row select{padding:6px 9px;font-size:12.5px}
+  @media(max-width:520px){
+    #coinTable th:nth-child(4),#coinTable td:nth-child(4),#coinTable th:nth-child(6),#coinTable td:nth-child(6){display:none}
+    .conf{display:none}
+    .stat{min-width:60px;padding:6px}
+    .stat b{font-size:15px}
+    .card{padding:10px}
+    td{padding:6px 5px}
+    th{padding:5px}
+  }
 </style>
 </head>
 <body>
@@ -92,15 +108,16 @@
     <div class="card">
       <div class="row">
         <div class="seg" id="tf">
-          <button data-v="15">15м</button><button data-v="60" class="on">1Ч</button><button data-v="240">4Ч</button><button data-v="D">1Д</button>
+          <button data-v="15" class="on">15м</button><button data-v="60">1Ч</button><button data-v="240">4Ч</button><button data-v="D">1Д</button>
         </div>
-        <select id="amount" title="Топ по объёму + до 20 активных (движение за 24ч)">
-          <option value="25">Топ 25</option><option value="40" selected>Топ 40</option><option value="60">Топ 60</option><option value="80">Топ 80</option>
+        <select id="amount" title="Байбит топ по объёму + до 50 активных (движение за 24ч); тяжёлые кэпы не торгуются">
+          <option value="25">Топ 25</option><option value="40">Топ 40</option><option value="50" selected>Топ 50</option><option value="80">Топ 80</option>
         </select>
         <button id="mtf" title="Фильтр по старшему таймфрейму">МТФ: выкл</button>
+        <button id="mtfauto" title="Автоматически сканировать 15м, 1Ч и 4Ч и брать сигналы со всех">Авто-ТФ: выкл</button>
         <button id="thresh" title="Порог входа: строгий ±50 (по бэктесту) или мягкий ±30 (больше сигналов)">Порог ±50</button>
         <button id="refresh" class="primary">Обновить</button>
-        <button id="auto" title="Автообновление раз в 60 сек">Авто: выкл</button>
+        <button id="auto" title="Автообновление раз в 15 сек">Авто: выкл</button>
         <button id="openhist" title="История сигналов">История</button>
         <button id="openbt" title="Проверить стратегию на истории">Бэктест</button>
         <button id="opentrader" title="Виртуальный трейдер на $1000">Трейдер</button>
@@ -112,6 +129,7 @@
         <div class="stat"><b id="s-long">0</b><span>Лонг</span></div>
         <div class="stat"><b id="s-short">0</b><span>Шорт</span></div>
         <div class="stat"><b id="s-wait">0</b><span>Ожидание</span></div>
+        <div class="stat"><b id="s-bbpnl">—</b><span>PnL Bybit</span></div>
         <div class="stat"><b id="s-time">—</b><span>Обновлено</span></div>
       </div>
       <div id="regime" style="margin-top:10px;font-size:12.5px;color:var(--muted)">Режим рынка (BTC): —</div>
@@ -137,7 +155,7 @@
       </div>
       <div class="hint" id="custommsg"></div>
       <div style="overflow-x:auto">
-        <table>
+        <table id="coinTable">
           <thead><tr>
             <th data-k="symbol">Монета</th><th data-k="price">Цена</th><th data-k="change">24ч</th>
             <th data-k="rsi">RSI</th><th data-k="score">Сигнал</th><th data-k="confidence">Увер.</th>
@@ -207,24 +225,84 @@
   <div id="traderPanel" class="panel">
     <button class="back" id="tr-back">← Назад к списку</button>
     <h2 style="font-size:18px;margin:8px 0 4px">Виртуальный трейдер</h2>
-    <div class="sub">Бумажная торговля без реальных денег. Трейдер решает сам: трендовые сделки при |скор| ≥ 50 и быстрые импульсные (свеча ≥ ATR + объём ≥ 1.4×) с коротким удержанием. Хедж: встречная нога ×0.5 риска после свипа ликвидности или импульсной свечи против основной сделки. Учится на ошибках: серия убытков по монете — пауза и повышенный порог, просадка — риск ×0.5.</div>
+    <div class="sub"><b>LONG и SHORT: вход по экстремумам + тепловая карта ликвидаций.</b> Исключены все тяжёлые кэпы (BTC, ETH, BNB, SOL, XRP, ADA, DOGE, TRX, TON, LTC, BCH, LINK, AVAX, SUI, PEPE и др.); торгуем только активные монеты (оборот ≥ $5M, |ход 24ч| ≥ 2%, ATR в рабочем диапазоне). Вход при цене в нижней трети диапазона + признаках перепроданности/свипа дна + бычьем импульсе с объёмом и подтверждении картой ликвидаций (кластеры шорт-ликвидаций выше — магнит вверх). <b>Номинал $200–300, плечо 5×, до 10 позиций одновременно. Стоп-лосс на входе НЕ ставим.</b> Триггер при чистой прибыли <b>+$3</b>, затем трейлинг <b>$1 прибыли</b> от пика (стоп следует за ценой). Стоп-лосса на входе нет; при развороте позиция закрывается.</div>
     <div class="stats" id="tr-stats"></div>
+    <div class="hint" id="tr-bg" style="margin-top:4px"></div>
+    <div id="bb-earn"></div>
     <div class="row" style="margin:12px 0 8px">
       <button id="tr-toggle">Торговля: вкл</button>
-      <button id="tr-hedge" title="Встречная хедж-позиция по той же монете после свипа ликвидности">Хедж: вкл</button>
-      <button id="tr-fast" title="Быстрые импульсные сделки (с комиссиями по бэктесту хуже — выкл по умолчанию)">Быстрые: выкл</button>
-      <label style="font-size:12px;color:var(--muted)">Риск % <select id="tr-risk"><option value="0.5">0.5</option><option value="1" selected>1</option><option value="2">2</option></select></label>
-      <label style="font-size:12px;color:var(--muted)">Макс. позиций <select id="tr-max"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></label>
+      <span id="tr-bepct" style="font-size:12px;color:var(--green)">Триггер +$3 прибыли / трейлинг $1 · 5× · без SL</span>
+      <button id="tr-rev" title="При развороте позиция закрывается">Разворот: закрывать</button>
+      <button id="tr-notify" title="Уведомления в шторку об открытии/закрытии сделок">Уведомления: вкл</button>
+      <button id="tr-virt" title="Показать/скрыть бумажные позиции трейдера">Виртуальные: показать</button>
+      <label style="font-size:12px;color:var(--muted)">Макс. позиций <select id="tr-max"><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10" selected>10</option></select></label>
       <button id="tr-closeall">Закрыть все</button>
       <button id="tr-import" title="Подтянуть состояние фонового бота (trader-state.json)">Импорт из бота</button>
       <button id="tr-reset">Сбросить счёт</button>
     </div>
     <div class="hint" id="tr-msg"></div>
-    <div id="tr-learn" class="card" style="padding:10px;margin-top:8px"></div>
-    <div style="color:var(--muted);font-size:11px;margin:8px 0 4px">ОТКРЫТЫЕ ПОЗИЦИИ</div>
-    <div style="overflow-x:auto"><table><thead><tr><th>Монета</th><th>Сторона</th><th>Вход</th><th>Сейчас</th><th>Стоп / Цель</th><th>PnL</th><th></th></tr></thead><tbody id="tr-open"></tbody></table></div>
+    <details class="card" style="padding:10px;margin-top:8px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:11px">📊 ДИАГНОСТИКА СТРАТЕГИИ И СОПРОВОЖДЕНИЯ</summary>
+      <div id="tr-diag" style="font-size:11.5px;margin-top:6px"></div>
+    </details>
+    <details class="card" style="padding:10px;margin-top:8px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:11px">🧠 ЧЕМУ НАУЧИЛСЯ (самообучение)</summary>
+      <div id="tr-learn"></div>
+    </details>
+    <details class="card" style="padding:10px;margin-top:8px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:11px">СОХРАНЕНИЕ СОСТОЯНИЯ (переустановка, перенос)</summary>
+      <textarea id="tr-backup" placeholder="Нажми «Экспорт», скопируй текст и сохрани. Для восстановления вставь текст и нажми «Импорт»." style="width:100%;height:64px;font-size:11px;background:#111;color:#ddd;border:1px solid #333;border-radius:6px;margin-top:6px"></textarea>
+      <div class="row" style="margin-top:6px">
+        <button id="tr-export">Экспорт</button>
+        <button id="tr-import-backup">Импорт</button>
+        <button id="tr-copy">Копировать</button>
+        <span id="tr-backup-msg" class="hint"></span>
+      </div>
+    </details>
+    <div class="card" style="padding:10px;margin-top:8px">
+      <div style="color:var(--muted);font-size:11px;margin-bottom:6px">BYBIT DEMO · торговля виртуальными деньгами биржи</div>
+      <div class="row">
+        <input id="bb-key" placeholder="API key (демо)" style="flex:1;min-width:140px">
+        <input id="bb-secret" placeholder="API secret (демо)" type="password" style="flex:1;min-width:140px">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="bb-connect">Подключить</button>
+        <button id="bb-conn">Отключить Bybit</button>
+        <button id="bb-order">Отправка сделок: выкл</button>
+        <button id="bb-reset-hist" title="Скрыть прошедшие исполнения и считать PnL с текущего баланса">↺ Заново</button>
+        <label style="font-size:12px;color:var(--muted)">Капитал $ <input id="bb-cap" type="number" min="0" step="100" style="width:84px"></label>
+        <button id="bb-limit">Вход: лимит</button>
+        <span id="bb-status" class="hint"></span>
+      </div>
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-size:11px;color:var(--muted)">Лог Bybit</summary>
+        <div id="bb-log"></div>
+      </details>
+      <div style="color:var(--muted);font-size:11px;margin-top:8px">ПОЗИЦИИ BYBIT (факт)</div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Монета</th><th>Сторона</th><th>PnL чистыми</th><th>Сейчас</th><th>Ком.</th><th>SL / TP</th><th></th></tr></thead><tbody id="bb-positions"></tbody></table></div>
+      <div id="bb-pos-sum" class="hint" style="margin-top:4px"></div>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:11px;color:var(--muted)">ИСПОЛНЕНИЯ BYBIT (факт)</summary>
+      <div style="overflow-x:auto"><table><thead><tr><th>Время</th><th>Монета</th><th>Сторона</th><th>Объём</th><th>Цена</th><th>Комиссия</th><th>Закр. PnL</th></tr></thead><tbody id="bb-execs"></tbody></table></div>
+      <div id="bb-exec-sum" class="hint" style="margin-top:4px"></div>
+      </details>
+      <details open style="margin-top:8px"><summary style="cursor:pointer;font-size:11px;color:var(--muted)">ИСТОРИЯ ЗАКРЫТЫХ ПОЗИЦИЙ BYBIT (плюс / минус)</summary>
+      <div class="row" style="margin:6px 0">
+        <div class="seg" id="bb-hist-filter">
+          <button data-v="all" class="on">Все</button>
+          <button data-v="win">В плюс</button>
+          <button data-v="loss">В минус</button>
+        </div>
+        <span id="bb-closed-sum" class="hint"></span>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Закрыта</th><th>Монета</th><th>Сторона</th><th>Вход → Выход</th><th>Объём</th><th>PnL чистыми</th></tr></thead><tbody id="bb-closed"></tbody></table></div>
+      </details>
+      <div class="hint" style="margin-top:6px">Ключи создаются в демо-режиме Bybit и хранятся только в этом браузере. Нужен VPN, если API Bybit блокируется в твоей сети. Оригинальное приложение не затронуто.</div>
+    </div>
+    <div id="virt-block" style="display:none">
+    <div style="color:var(--muted);font-size:11px;margin:8px 0 4px">ОТКРЫТЫЕ ПОЗИЦИИ (виртуальные · не входят в PnL Bybit)</div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Монета</th><th>Сторона</th><th>Вход</th><th>Сейчас</th><th>Пол сопровождения</th><th>PnL</th><th></th></tr></thead><tbody id="tr-open"></tbody></table></div>
     <div id="tr-closed-title" style="color:var(--muted);font-size:11px;margin:14px 0 4px">ЗАВЕРШЁННЫЕ СДЕЛКИ · нажми «Разбор» или строку, чтобы посмотреть открытие и закрытие</div>
     <div style="overflow-x:auto"><table><thead><tr><th>Закрыта</th><th>Монета</th><th>Сторона</th><th>Вход → Выход</th><th>PnL</th><th>Причина</th><th></th></tr></thead><tbody id="tr-closed"></tbody></table></div>
+    </div>
     <div class="foot">Цены берутся из последнего сканирования. Это симуляция для проверки стратегии, не торговля на реальные деньги.</div>
   </div>
 
@@ -233,6 +311,16 @@
     <div class="dtitle"><h2 id="td-sym">—</h2><span id="td-badge" class="badge">—</span></div>
     <div id="td-outcome"></div>
     <div class="kv" id="td-kv"></div>
+    <div id="td-trig-edit" class="card" style="display:none;margin-top:12px">
+      <div style="font-weight:700;margin-bottom:8px">Триггер — двигай вручную</div>
+      <div class="row">
+        <label class="grow">Триггер, плюс $<input id="td-trig-price" inputmode="decimal" style="width:100%"></label>
+        <label class="grow">Трейлинг, $ прибыли<input id="td-trig-trail" inputmode="decimal" style="width:100%"></label>
+      </div>
+      <button id="td-trig-apply" style="margin-top:8px">Сохранить и переставить на бирже</button>
+      <div id="td-trig-msg" style="font-size:12px;margin-top:6px"></div>
+      <div id="td-trig-cur" style="color:var(--muted);font-size:11px;margin-top:6px"></div><div style="color:var(--muted);font-size:11px;margin-top:6px">Укажи плюс в долларах (например 3 или 2.3) — цена посчитается сама. После сохранения трейлинг переставится на Bybit.</div>
+    </div>
     <div class="why">
       <div style="color:var(--muted);font-size:11px;margin-bottom:4px">ПОЧЕМУ ТРЕЙДЕР ПРИНЯЛ ЭТО РЕШЕНИЕ</div>
       <div id="td-decision" style="font-size:12.5px;margin-bottom:8px"></div>
@@ -244,20 +332,62 @@
   <div class="toasts" id="toasts"></div>
 
 <script>
+/* Сборка для друга: капитал $300, вход 80/20, замок 0.25R. */
+(function(){ try{
+  var K="bybit_demo_cfg_v1", cfg={};
+  try{ cfg=JSON.parse(localStorage.getItem(K)||"{}"); }catch(e){}
+  if(!localStorage.getItem("cap300_v3")){ cfg.capUsd=300; localStorage.setItem("cap300_v3","1"); }
+  if(cfg.splitMkt==null) cfg.splitMkt=0.8;
+  if(cfg.minNotionalUsd==null) cfg.minNotionalUsd=100;
+  if(!localStorage.getItem("lock025_v3")){ localStorage.setItem("bybit_lock_cfg_v1",JSON.stringify({enabled:true,gaps:{"15":0.25,"60":0.25,"240":0.25}})); localStorage.setItem("lock025_v3","1"); }
+  localStorage.setItem(K,JSON.stringify(cfg));
+  window.__START_CASH=300;
+}catch(e){} })();
+</script>
+<script>
 "use strict";
 const API = "https://api.bybit.com/v5/market";
 const $  = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 
 const HKEY="bybit_signals_history_v1";
-const TKEY="bybit_virtual_trader_v2"; // v2: новый старт $100
+const TKEY="bybit_virtual_trader_v1";
 const HTF = {"15":"60","60":"240","240":"D","D":"W","W":"M","M":"M"};
 const TFN = {"15":"15м","60":"1Ч","240":"4Ч","D":"1Д","W":"1Н","M":"1М"};
+// Не торгуем тяжёлые крупные кэпы (малый ход, много ложных стопов) и «спящие» монеты.
+const HEAVY=new Set(["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","TRXUSDT","TONUSDT","LTCUSDT",
+  "BCHUSDT","LINKUSDT","AVAXUSDT","DOTUSDT","UNIUSDT","AAVEUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","SUIUSDT",
+  "PEPEUSDT","XLMUSDT","ETCUSDT","FILUSDT","ATOMUSDT","INJUSDT","TIAUSDT","SEIUSDT","RUNEUSDT",
+  "ICPUSDT","HBARUSDT","VETUSDT","ALGOUSDT","POLUSDT","LDOUSDT","JUPUSDT","HYPEUSDT"]);
+const MIN_MOVE24=2; // минимум |движение за 24ч|, %
+const MIN_TURNOVER_USD=5e6; // только ликвидные активные монеты
+const MIN_ATR_PCT={"15":0.5,"60":1.0,"240":2.0,"D":4.0,"W":8.0,"M":16.0};
+/* ===== Стратегия v2: строго LONG «от дна» + тепловая карта ликвидаций ===== */
+const TP_NET_USD=3.0;          // дешёвые монеты: триггер +$3 чистыми после комиссии
+const ENTRY_NOTIONAL_MIN=200;  // номинал входа от $200
+const ENTRY_NOTIONAL_MAX=300;  // до $300
+const ENTRY_NOTIONAL_BASE=250;
+const LEVERAGE=5;              // плечо 5x на Bybit демо
+const MAX_POS_MIN=4, MAX_POS_MAX=10, MAX_POS_DEF=10; // 4–10 одновременных позиций
+const TRAIL_DIST_USD=1.0;
+const CHEAP_TP_NET_USD=1.0;    // дешёвые монеты: триггер +$1 прибыли
+const CHEAP_TRAIL_USD=0.5;     // дешёвые монеты: трейлинг $0.5 прибыли      // дешёвые монеты: $1 прибыли ниже пиковой цены
+const PRICE_TRAIL_MIN_ENTRY=4.0; // от цены входа $4 — триггер/трейлинг по цене, дешевле — по прибыли
+const TRIGGER_STEP_USD=3.0;    // дорогие монеты: триггер на цене входа +$3
+const TRAIL_DIST_PRICE_USD=1.0; // дорогие монеты: стоп на $1 ниже максимальной цены
+const V2KEY="bybit_bottom_long_v2";
 let LIVE_MIN=50; // порог живого сигнала: 50 строгий (бэктест), 30 мягкий
-const BG_MODE=typeof location!=="undefined" && /[?&]bg=1/.test(location.search); // страница, запущенная фоновым сервисом APK
-const NATIVE=typeof window!=="undefined" && !!window.AndroidBridge;             // запущено внутри APK
-let state = { tf:"60", amount:40, filter:"ALL", active:"ALL", sortK:"score", sortDir:-1, data:[], auto:null, priceTimer:null, loading:false,
-  mtf:false, seen:new Set(), history:loadHistory(), lastScanTs:0, btRunning:false, btResult:null, trader:loadTrader(), detail:null };
+let START_CASH=1000; // стартовый капитал бумажного счёта (сборка может переопределить через window.__START_CASH)
+try{ if(window.__START_CASH) START_CASH=+window.__START_CASH; }catch(e){}
+const MTFAUTO_KEY="bybit_mtf_auto_v1"; // авто-скан 15м/1Ч/4Ч (хранится в localStorage, общий для UI и фона)
+function mtfAutoOn(){ try{ return localStorage.getItem(MTFAUTO_KEY)!=="0"; }catch(e){ return true; } }
+const POS_OFF_KEY="bybit_pos_off_v1"; // отключить позиционирование (для «лёгкой» сборки)
+function posOff(){ try{ return localStorage.getItem(POS_OFF_KEY)==="1"; }catch(e){ return false; } }
+const BG_MODE=/[?&]bg=1/.test(location.search); // страница, запущенная фоновым сервисом APK
+const NATIVE=!!(window.AndroidBridge||window.AndroidNotify); // запущено внутри APK
+const TRADER_OWNER=BG_MODE || !NATIVE;           // торговлю ведёт только фоновая страница (или браузер целиком)
+let state = { tf:"15", amount:50, filter:"ALL", active:"ALL", sortK:"score", sortDir:-1, data:[], auto:null, priceTimer:null, loading:false,
+  mtf:false, seen:new Set(), history:loadHistory(), lastScanTs:0, btRunning:false, btResult:null, trader:loadTrader(), detail:null, bybit:null };
 
 function loadHistory(){ try{ const v=JSON.parse(localStorage.getItem(HKEY)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 function saveHistory(){
@@ -267,7 +397,7 @@ function saveHistory(){
     for(const a of state.data){
       const last=[...h].reverse().find(r=>r.symbol===a.symbol);
       if(last && last.signal===a.signal && Math.abs(last.score-a.score)<10) continue;
-      h.push({ts,symbol:a.symbol,signal:a.signal,score:Math.round(a.score),price:a.price,tf:state.tf});
+      h.push({ts,symbol:a.symbol,signal:a.signal,score:Math.round(a.score),price:a.price,tf:a.tf||state.tf});
     }
     while(h.length>600) h.shift();
     localStorage.setItem(HKEY,JSON.stringify(h));
@@ -324,20 +454,20 @@ const BIN_TF={"1":"1m","3":"3m","5":"5m","15":"15m","30":"30m","60":"1h","120":"
 const STABLES=new Set(["USDCUSDT","USD1USDT","RLUSDUSDT","FDUSDUSDT","TUSDUSDT","DAIUSDT","USDEUSDT","USDPUSDT"]);
 let BYBIT_DOWN=false, DATA_SOURCE="Bybit";
 
-async function fetchJSON(url, tries=1){
+async function fetchJSON(url, tries=2){
   const hosts=[url];
   if(url.includes("api.bybit.com")) hosts.push(url.replace("api.bybit.com","api.bytick.com"));
   let lastErr=null;
   for(const u0 of hosts){
     for(let i=0;i<=tries;i++){
       try{
-        const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),15000);
+        const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),10000);
         const r=await fetch(u0,{signal:ctl.signal}); clearTimeout(t);
         if(!r.ok) throw new Error("HTTP "+r.status);
         const j=await r.json();
         if(j.retCode!==0) throw new Error(j.retMsg||"API error");
         return j.result;
-      }catch(e){ lastErr=e; }
+      }catch(e){ lastErr=e; if(i<tries) await new Promise(r=>setTimeout(r,150*(i+1))); }
     }
   }
   throw lastErr||new Error("Сеть недоступна");
@@ -354,12 +484,13 @@ async function binTickers(n){
     .filter(x=>x.symbol.endsWith("USDT") && !STABLES.has(x.symbol) && !/(UP|DOWN|BULL|BEAR)USDT$/.test(x.symbol) && Number(x.quoteVolume)>0)
     .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume));
   const main=all.slice(0,n);
-  // активные: наибольшее движение за 24ч среди ликвидных (топ-250 по объёму)
-  const movers=all.slice(0,250).slice().sort((a,b)=>Math.abs(Number(b.priceChangePercent))-Math.abs(Number(a.priceChangePercent))).slice(0,20);
+  // активные: наибольшее движение за 24ч среди ликвидных (топ-300 по объёму)
+  const movers=all.slice(0,300).slice().sort((a,b)=>Math.abs(Number(b.priceChangePercent))-Math.abs(Number(a.priceChangePercent))).slice(0,50);
   const moverSet=new Set(movers.map(x=>x.symbol)), seen=new Set(), out=[];
   for(const x of main.concat(movers)){
     if(seen.has(x.symbol)) continue; seen.add(x.symbol);
     out.push({symbol:x.symbol, price:Number(x.lastPrice), change:Number(x.priceChangePercent),
+      high24:Number(x.highPrice), low24:Number(x.lowPrice),
       turnover:Number(x.quoteVolume), funding:0, oi:0, oiValue:0, mover:moverSet.has(x.symbol)});
   }
   return out;
@@ -391,12 +522,13 @@ async function getSymbols(n){
       .filter(x=>x.symbol.endsWith("USDT") && !STABLES.has(x.symbol) && Number(x.turnover24h)>0)
       .sort((a,b)=>Number(b.turnover24h)-Number(a.turnover24h));
     const main=all.slice(0,n);
-    // активные: наибольшее движение за 24ч среди ликвидных (топ-250 по обороту)
-    const movers=all.slice(0,250).slice().sort((a,b)=>Math.abs(Number(b.price24hPcnt))-Math.abs(Number(a.price24hPcnt))).slice(0,20);
+    // активные: наибольшее движение за 24ч среди ликвидных (топ-300 по обороту)
+    const movers=all.slice(0,300).slice().sort((a,b)=>Math.abs(Number(b.price24hPcnt))-Math.abs(Number(a.price24hPcnt))).slice(0,50);
     const moverSet=new Set(movers.map(x=>x.symbol)), seen=new Set(), list=[];
     for(const x of main.concat(movers)){
       if(seen.has(x.symbol)) continue; seen.add(x.symbol);
       list.push({symbol:x.symbol, price:Number(x.lastPrice), change:Number(x.price24hPcnt)*100,
+        high24:Number(x.highPrice24h), low24:Number(x.lowPrice24h),
         turnover:Number(x.turnover24h), funding:Number(x.fundingRate)||0,
         oi:Number(x.openInterest)||0, oiValue:Number(x.openInterestValue)||0, mover:moverSet.has(x.symbol)});
     }
@@ -425,6 +557,128 @@ async function getFundingHistory(symbol, limit=1000){
     return (res.list||[]).map(x=>({t:Number(x.fundingRateTimestamp), rate:Number(x.fundingRate)})).sort((a,b)=>a.t-b.t);
   }catch(e){ return []; }
 }
+// ---------- позиционирование Bybit: лонг/шорт аккаунтов + открытый интерес ----------
+// Публичные эндпоинты, ключи не нужны. Если Bybit недоступен (гео-блок) — тихо отключается.
+let POS_DOWN=false;
+async function getPositioning(symbol, tf){
+  if(POS_DOWN) return null;
+  try{
+    const iv={"15":"15min","60":"1h","240":"4h","D":"1d","W":"1d","M":"1d"}[tf]||"1h";
+    const [ar,oi]=await Promise.all([
+      fetchJSON(API+"/account-ratio?category=linear&symbol="+symbol+"&period="+iv+"&limit=48"),
+      fetchJSON(API+"/open-interest?category=linear&symbol="+symbol+"&intervalTime="+iv+"&limit=48")
+    ]);
+    const rows=(ar.list||[]).map(x=>({t:Number(x.timestamp), buy:Number(x.buyRatio)})).sort((a,b)=>a.t-b.t).filter(x=>isFinite(x.buy));
+    const oiRows=(oi.list||[]).map(x=>({t:Number(x.timestamp), oi:Number(x.openInterest)})).sort((a,b)=>a.t-b.t);
+    if(!rows.length) throw new Error("пусто");
+    const cur=rows[rows.length-1], prev=rows.slice(0,-1);
+    const avg=prev.length?prev.reduce((s,x)=>s+x.buy,0)/prev.length:cur.buy;
+    const oiCur=oiRows.length?oiRows[oiRows.length-1].oi:0, oiPrev=oiRows.length>1?oiRows[0].oi:0;
+    const oiChg=oiPrev>0?(oiCur-oiPrev)/oiPrev*100:0;
+    return {ratio:cur.buy, avg, chg:avg>0?(cur.buy-avg)/avg*100:0, oiChg, n:rows.length};
+  }catch(e){ POS_DOWN=true; return null; }
+}
+/* ---------- Тепловая карта ликвидаций (Bybit WS allLiquidation + расчётная модель) ----------
+   Bybit отдаёт реальные ликвидации только через публичный WebSocket allLiquidation.<SYMBOL>:
+   S="Sell" → ликвидирован шорт (выкуп → магнит вверх), S="Buy" → ликвидирован лонг (продажи → риск вниз).
+   Дополнительно строится расчётная карта по объёму последних свечей, OI и доле лонгов для плеч 10/25/50/100x,
+   чтобы карта работала даже при редких ликвидациях или до подключения WS.                              */
+const LIQ_KEY="bybit_liq_heat_v1";
+let LIQ={}, LIQ_WS=null, LIQ_WS_OK=false, LIQ_SUBS=new Set(), LIQ_SAVE_TS=0;
+try{ LIQ=JSON.parse(localStorage.getItem(LIQ_KEY)||"{}")||{}; }catch(e){ LIQ={}; }
+function liqSave(force){
+  const now=Date.now();
+  if(!force && now-LIQ_SAVE_TS<30000) return;
+  LIQ_SAVE_TS=now;
+  try{
+    const cut=now-24*3600000;
+    for(const k of Object.keys(LIQ)) LIQ[k]=(LIQ[k]||[]).filter(x=>x.t>=cut).slice(-400);
+    localStorage.setItem(LIQ_KEY,JSON.stringify(LIQ));
+  }catch(e){}
+}
+function liqAdd(sym,side,price,usd,ts){
+  if(!sym||!(price>0)||!(usd>0)) return;
+  const arr=LIQ[sym]||(LIQ[sym]=[]);
+  arr.push({t:ts||Date.now(),p:price,s:side==="Sell"?"short":"long",u:Math.min(usd,5e6)});
+  if(arr.length>400) arr.splice(0,arr.length-400);
+  liqSave(false);
+}
+function liqHeat(a){
+  const sym=a.symbol, px=a.price||0;
+  if(!(px>0)) return {up:0,down:0,upN:0,downN:0,ready:false,score:0,ws:false};
+  const arr=LIQ[sym]||[], now=Date.now(), recent=now-12*3600000, lo=px*0.955, hi=px*1.045;
+  let up=0, down=0, upN=0, downN=0, upTop=[], downTop=[];
+  for(const x of arr){
+    if(x.t<recent || x.p<lo || x.p>hi) continue;
+    const w=x.u*(x.t>now-2*3600000?1:0.4);
+    if(x.s==="short" && x.p>px){ up+=w; upN++; upTop.push(x); }
+    else if(x.s==="long" && x.p<px){ down+=w; downN++; downTop.push(x); }
+  }
+  // Расчётная карта: где лежат позиции с плечом → где их ликвидируют
+  const c=a.c||[];
+  const longShare=clamp(a.pos?a.pos.ratio:0.5,0.2,0.8);
+  let mUp=0, mDown=0, vSum=0;
+  if(c.length>=20 && (a.oiValue||0)>0){
+    for(const k of c.slice(-120)){
+      const mid=(k.high+k.low)/2, v=k.volume*mid;
+      if(!(v>0)) continue;
+      vSum+=v;
+      for(const lev of [5,10,25,50,100]){
+        const d=mid/lev;
+        const sl=mid+d, ll=mid-d;
+        if(sl>px*1.001 && sl<px*1.25) mUp+=v*(1-longShare)/lev/5/(1+(sl/px-1)*6);
+        if(ll>px*0.75 && ll<px*0.999) mDown+=v*longShare/lev/5/(1+(1-ll/px)*6);
+      }
+    }
+    if(vSum>0){
+      const scale=Math.min(a.oiValue,3e8)*0.12/vSum;
+      mUp*=scale; mDown*=scale;
+    }
+  }
+  upTop=upTop.sort((x,y)=>y.u-x.u).slice(0,3).map(x=>({p:x.p,u:x.u}));
+  downTop=downTop.sort((x,y)=>y.u-x.u).slice(0,3).map(x=>({p:x.p,u:x.u}));
+  const upTotal=up+mUp, downTotal=down+mDown;
+  return {up:upTotal, down:downTotal, upN, downN, upTop, downTop,
+    ready:(upN+downN)>0 || mUp>0 || mDown>0,
+    ws:(up+down)>0,
+    score:clamp((upTotal-downTotal)/(upTotal+downTotal+1)*100,-100,100)};
+}
+function liqWsSubscribe(ws,syms){
+  const list=(syms||[]).slice(0,45);
+  for(const s of list){
+    if(LIQ_SUBS.has(s)) continue;
+    try{ ws.send(JSON.stringify({op:"subscribe",args:["allLiquidation."+s]})); LIQ_SUBS.add(s); }catch(e){}
+  }
+}
+function liqWsStart(){
+  if(LIQ_WS || typeof WebSocket==="undefined") return;
+  try{
+    LIQ_WS=new WebSocket("wss://stream.bybit.com/v5/public/linear");
+    LIQ_WS.onopen=()=>{
+      LIQ_WS_OK=true;
+      liqWsSubscribe(LIQ_WS,Object.keys(LIQ).concat((state.data||[]).map(a=>a.symbol)));
+    };
+    LIQ_WS.onmessage=e=>{
+      try{
+        const j=JSON.parse(e.data);
+        if(j.op==="ping"){ try{ LIQ_WS.send(JSON.stringify({op:"pong",args:j.args})); }catch(err){} return; }
+        if(j.topic && j.topic.indexOf("allLiquidation.")===0 && j.data){
+          const d=j.data;
+          liqAdd(d.s,d.S,Number(d.p),Number(d.v)*Number(d.p),Number(d.T)||Date.now());
+        }
+      }catch(err){}
+    };
+    LIQ_WS.onclose=()=>{ LIQ_WS=null; LIQ_WS_OK=false; LIQ_SUBS.clear(); };
+    LIQ_WS.onerror=()=>{ LIQ_WS_OK=false; };
+  }catch(e){ LIQ_WS=null; LIQ_WS_OK=false; }
+}
+setInterval(()=>{
+  if(LIQ_WS && LIQ_WS.readyState===1){
+    try{ LIQ_WS.send(JSON.stringify({op:"ping"})); }catch(e){}
+    liqWsSubscribe(LIQ_WS,(state.data||[]).map(a=>a.symbol));
+  }else if(!LIQ_WS) liqWsStart();
+  liqSave(false);
+},20000);
 async function getKlinesHistory(symbol, interval, total=1000){
   if(BYBIT_DOWN) return binKlinesHistory(symbol, interval, total);
   try{
@@ -609,7 +863,7 @@ function analyze(c, tick, live, confirm=true){
 
   return {symbol:tick.symbol, price, change:tick.change, rsi:rsiV, score, signal, confidence,
     ef:ef[i], es:es[i], e50:e50[i], macd:hist, atr:atrV, atrPct:atrV/price*100, volRatio:vr, adx:adxV, pDI, mDI, funding:fund, div:dv, atrRank, sweep:sw,
-    oi:tick.oi||0, oiValue:tick.oiValue||0, oiChg:null, mover:!!tick.mover,
+    oi:tick.oi||0, oiValue:tick.oiValue||0, turnover:Number(tick.turnover)||0, oiChg:null, mover:!!tick.mover,
     sl,tp, c, efArr:ef, esArr:es, rsiArr:r, factors};
 }
 
@@ -731,7 +985,7 @@ async function runBacktest(symbols,tf,total,onProgress,o={}){
 
 /* ---------- виртуальный трейдер ---------- */
 function initLearn(fromClosed){
-  const L={bySym:{},long:{w:0,l:0},short:{w:0,l:0},recent:[],events:[],peak:1000,riskScale:1};
+  const L={bySym:{},long:{w:0,l:0},short:{w:0,l:0},recent:[],events:[],peak:START_CASH,riskScale:1};
   if(Array.isArray(fromClosed)) for(const c of fromClosed){
     const bs=L.bySym[c.symbol]||(L.bySym[c.symbol]={w:0,l:0,streak:0});
     const sd=c.side==="SHORT"?L.short:L.long;
@@ -747,12 +1001,76 @@ function learnEvent(T,msg){
   T.learn.events=T.learn.events.slice(-12);
 }
 function loadTrader(){
-  const def={cash:100,start:100,enabled:true,hedge:true,fast:false,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},learn:null};
+  const def={cash:START_CASH,enabled:true,hedge:false,fast:true,momentum:false,lockProfit:false,lockGaps:{"15":0.5,"60":0.25,"240":0.5},riskPct:1,maxPos:MAX_POS_DEF,open:[],closed:[],cooldowns:{},learn:null};
   try{ const v=JSON.parse(localStorage.getItem(TKEY)||"null");
     if(v && typeof v.cash==="number" && Array.isArray(v.open) && Array.isArray(v.closed)){
       const T={...def,...v};
+      if(T._finalV!==1){ T.fast=true; T.hedge=false; T.momentum=false; T._finalV=1; } // импульсы вкл, стопы/хедж выкл
       if(!T.learn) T.learn=initLearn(T.closed);
       if(!T._v2){ T.maxPos=20; T._v2=1; } // пользователь разрешил много сделок
+      if(T._trailHybridV1!==1){ // пересчитать параметры уже открытых позиций под новое правило
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const h=trailParams(p.entry,p.qty,p.dir||1);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          if(p.trail){ const fl=(p.ext!=null?p.ext:(p.last||p.entry))-h.dist; p.sl=fl>0?fl:0; if(!(p.sl>0)) p.trail=false; }
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailHybridV1=1;
+      }
+      if(T._trailPriceV2!==1){
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const h=trailParams(p.entry,p.qty,p.dir||1);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          if(p.trail){ const fl=(p.ext!=null?p.ext:(p.last||p.entry))+(p.dir===-1?h.dist:-h.dist); p.sl=fl>0?fl:0; if(!(p.sl>0)) p.trail=false; }
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailPriceV2=1;
+      }
+      if(T._trailFallbackV1!==1){
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const h=trailParams(p.entry,p.qty,p.dir||1);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailFallbackV1=1;
+      }
+      if(T._trailProfitV1!==1){
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const h=trailParams(p.entry,p.qty,p.dir||1);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailProfitV1=1;
+      }
+      if(T._trailBothV1!==1){
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const h=trailParams(p.entry,p.qty,p.dir||1);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailBothV1=1;
+      }
+      if(T._trailCheapV1!==1){
+        for(const p of (T.open||[])){
+          if(!(p.entry>0&&p.qty>0)) continue;
+          const d=p.dir||1, cheap=d===-1?p.entry<3.0:p.entry<1.0;
+          if(!cheap) continue;
+          const h=trailParams(p.entry,p.qty,d);
+          p.tp=h.tpPx; p.trailDist=h.dist; p.trailActive=h.activePx;
+          if(p.trail){ const fl=(p.ext!=null?p.ext:(p.last||p.entry))+(d===-1?h.dist:-h.dist); p.sl=fl>0?fl:0; if(!(p.sl>0)) p.trail=false; }
+          p.trailArmed=false; p.trailArmTs=0;
+        }
+        T._trailCheapV1=1;
+      }
+      if(T._maxPos10V1!==1){
+        try{ const tc=JSON.parse(localStorage.getItem("bybit_trade_cfg_v1")||"{}"); tc.maxPos=10; localStorage.setItem("bybit_trade_cfg_v1",JSON.stringify(tc)); }catch(e){}
+        T._maxPos10V1=1;
+      }
       return T;
     } }catch(e){}
   return {...def,learn:initLearn([])};
@@ -762,6 +1080,681 @@ function traderEquity(){
   const T=state.trader; let eq=T.cash;
   for(const p of T.open) eq+=p.dir*((p.last||p.entry)-p.entry)*p.qty;
   return eq;
+}
+/* ---------- Bybit demo trading (копия проекта; оригинал не затронут) ---------- */
+const BB_API="https://api-demo.bybit.com";
+const BB_KEY="bybit_demo_cfg_v1";
+const BBSINCE="bybit_demo_hist_since_v1"; // точка «Заново»: отдельный ключ, чтобы фон не перезаписал
+function histSince(){ try{ return Number(localStorage.getItem(BBSINCE)||0); }catch(e){ return 0; } }
+const BECFG_KEY="bybit_breakeven_v1"; // безубыток: общий ключ для окна и фоновой страницы
+const BE_FEE=0.00075; // комиссия + проскальзывание за сторону, как в closePos (0.15% за круг)
+const HARD_STOP_PCT=1; // жёсткий начальный стоп: не более 1% цены входа против позиции
+// Разворот: при подтверждённом развороте ЗАКРЫВАЕМ сделку (без открытия встречной — стратегия строго LONG)
+const REVERSE_KEY="bybit_reverse_v1";
+function revCfg(){
+  try{ const v=JSON.parse(localStorage.getItem(REVERSE_KEY)||"{}");
+    return {enabled:v.enabled!==false, triggerPct:Number(v.triggerPct)>0?Number(v.triggerPct):1.5,
+      scans:Number(v.scans)>=2?Number(v.scans):3, cooldownMin:Number(v.cooldownMin)>0?Number(v.cooldownMin):5};
+  }catch(e){ return {enabled:true,triggerPct:1.5,scans:3,cooldownMin:5}; }
+}
+function saveRevCfg(c){ try{ localStorage.setItem(REVERSE_KEY,JSON.stringify(c)); }catch(e){} }
+function beCfg(){
+  try{ const v=JSON.parse(localStorage.getItem(BECFG_KEY)||"{}");
+    return {enabled:v.enabled===true, pct:Number(v.pct)>0?Number(v.pct):0.5,
+      minUsd:Number(v.minUsd!=null?v.minUsd:v.offset)>=0?Number(v.minUsd!=null?v.minUsd:v.offset):0.05};
+  }catch(e){ return {enabled:false, pct:0.5, minUsd:0.05}; }
+}
+function saveBeCfg(c){ try{ localStorage.setItem(BECFG_KEY,JSON.stringify(c)); }catch(e){} }
+// Для дешёвых монет: триггер +$3.00 чистыми после комиссии (валовый пересчитывается по номиналу позиции)
+function tpGrossUsd(entry,qty){
+  return (TP_NET_USD+2*entry*qty*BE_FEE)/(1-BE_FEE);
+}
+// Параметры динамического сопровождения (трейлинга): для монет от $4 — сдвиг цены +$3 и стоп $1 от максимума,
+// для дешёвых — триггер по чистой прибыли +$3 и стоп на $1 прибыли ниже пика. До триггера стопа нет.
+// На бирже — trailingStop с activePrice; в виртуальном счёте — тот же пол.
+function trailParams(entry,qty,dir=1){
+  const cheap=dir===-1?entry<3.0:entry<1.0;
+  if(cheap){
+    const gross=(CHEAP_TP_NET_USD+2*entry*qty*BE_FEE)/(1-BE_FEE);
+    const tpPx=entry+(dir===-1?-gross/qty:gross/qty);
+    return {tpPx, dist:CHEAP_TRAIL_USD/qty, activePx:tpPx};
+  }
+  const gross=tpGrossUsd(entry,qty);
+  const profitPx=entry+(dir===-1?-gross/qty:gross/qty);
+  const pricePx=entry+(dir===-1?-TRIGGER_STEP_USD:TRIGGER_STEP_USD);
+  const tpPx=dir===-1?Math.max(profitPx,pricePx):Math.min(profitPx,pricePx);
+  const dist=TRAIL_DIST_USD/qty;
+  return {tpPx,dist,activePx:tpPx};
+}
+function trailLabel(entry,dir=1){
+  const cheap=dir===-1?entry<3.0:entry<1.0;
+  if(cheap) return "триггер +$"+CHEAP_TP_NET_USD.toFixed(1)+" прибыли, трейлинг $"+CHEAP_TRAIL_USD.toFixed(1)+" прибыли";
+  return "триггер +$3 прибыли или ±$3 по цене, трейлинг $1 прибыли";
+}
+// Стоп с запасом: после вычета комиссии входа+выхода остаётся чистая прибыль >= 0.03% номинала или $minUsd.
+function beStop(p,cfg){
+  const entry=p.entry, qty=p.qty||1;
+  const f=BE_FEE, need=Math.max(entry*0.0003,(cfg.minUsd||0.05)/qty);
+  const off=(2*entry*f+need)/(1-p.dir*f); // решение неравенства dir*(sl-entry)*qty - (entry+sl)*qty*f >= need
+  let sl=entry+p.dir*off;
+  const cur=p.last||entry; // стоп никогда не ставится дальше текущей цены
+  sl=p.dir===1?Math.min(sl,cur):Math.max(sl,cur);
+  const net=(p.dir*(sl-entry)-(entry+sl)*f)*qty;
+  return {sl,off,net};
+}
+// Направление по московскому времени (UTC+3): 00:00–09:00 SHORT, 09:00–24:00 LONG
+const MSK_OFFSET=3*3600000;
+function mskHour(){ return new Date(Date.now()+MSK_OFFSET).getUTCHours(); }
+function mskTime(){ const d=new Date(Date.now()+MSK_OFFSET);
+  return String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0"); }
+function allowedDir(){ return mskHour()<9 ? -1 : 1; }
+
+// Долларовая лестница стопа по PnL позиции в $ (от пика цены):
+//  +$1.50 → безубыток с комиссией; +$2.50 → стоп +$2.00; +$3.00 → +$3.00 и дальше трейлинг 0.20% от пика
+const USD_BE=1.5, USD_2=2.5, USD_3=3.0, LOCK_2=2.0, LOCK_3=3.0, TRAIL_FAST_PCT=0.20;
+function ladderStop(p,cfg){
+  const entry=p.entry, dir=p.dir, qty=p.qty||1, f=BE_FEE;
+  const cur=p.last||entry, peak=p.ext!=null?p.ext:cur;
+  const gross=dir*(peak-entry)*qty; // прибыль позиции в $ по пику (до комиссии закрытия)
+  if(gross<USD_BE) return null;
+  const minLock=(2*entry*qty*f+0.05)/(1-dir*f); // чтобы после комиссии оставалось >= $0.05
+  let sl, tier, why;
+  if(gross>=USD_3){
+    const trail=peak-dir*peak*TRAIL_FAST_PCT/100;
+    const lock2=entry+dir*(Math.max(LOCK_2,minLock)/qty);
+    sl=dir===1?Math.max(trail,lock2):Math.min(trail,lock2); // не ослабляем уже достигнутый стоп +$2
+    tier=4; why="трейлинг "+TRAIL_FAST_PCT+"% от пика (после +$"+USD_3.toFixed(0)+")";
+  }else if(gross>=USD_2){
+    sl=entry+dir*(Math.max(LOCK_2,minLock)/qty);
+    tier=3; why="стоп +$"+LOCK_2.toFixed(2)+" (прибыль +$"+USD_2.toFixed(2)+")";
+  }else{
+    sl=beStop(p,cfg).sl;
+    tier=1; why="безубыток после комиссии (прибыль +$"+USD_BE.toFixed(2)+")";
+  }
+  sl=dir===1?Math.min(sl,cur):Math.max(sl,cur); // стоп не ставится дальше текущей цены
+  const net=(dir*(sl-entry)-(entry+sl)*f)*qty;
+  if(net<=0) return null; // никогда не переводим стоп на убыточный после комиссии уровень
+  return {sl,tier,net,gross,why,movePct:entry>0?dir*(peak-entry)/entry*100:0};
+}
+const NOTIFY_KEY="bybit_notify_v1"; // уведомления вкл/выкл (общий ключ для окна и фона)
+const MOM_KEY="bybit_momentum_v1"; // сопровождение (трейлинг) вкл/выкл — отдельный ключ, фон не перезаписывает
+function momentumOn(){ try{ const v=localStorage.getItem(MOM_KEY); if(v!=null) return v!=="0"; }catch(e){} return state.trader?.momentum!==false; }
+const ENABLE_KEY="bybit_trade_enabled_v1"; // главный выключатель торговли
+function tradeEnabled(){ try{ const v=localStorage.getItem(ENABLE_KEY); if(v!=null) return v!=="0"; }catch(e){} return state.trader?.enabled!==false; }
+const CONN_KEY="bybit_connected_v1"; // подключение к Bybit: 0 = торговать только виртуально
+function bybitOn(){ try{ const v=localStorage.getItem(CONN_KEY); return v==null?true:v!=="0"; }catch(e){ return true; } }
+const MIRROR_KEY="bybit_mirror_enabled_v1"; // зеркалирование ордеров на биржу
+function mirrorOn(){ try{ const v=localStorage.getItem(MIRROR_KEY); if(v!=null) return v!=="0"; }catch(e){} return state.bybit?.enabled!==false; }
+function notifyOn(){ try{ return localStorage.getItem(NOTIFY_KEY)!=="0"; }catch(e){ return true; } }
+function appNotify(title,text){ try{ if(window.AndroidNotify && notifyOn()) AndroidNotify.notify(title,text); }catch(e){} }
+// режим входа: market | limit | split (50% маркет + 50% лимит) — в отдельном ключе, чтобы фон не перезаписывал
+const ENTRY_KEY="bybit_entry_mode_v1";
+function entryMode(){
+  try{ const v=localStorage.getItem(ENTRY_KEY); if(v) return v; }catch(e){}
+  const B=state.bybit||{}; return B.entryMode || (B.limitEntry!==false?"limit":"market");
+}
+function setEntryMode(m){
+  try{ localStorage.setItem(ENTRY_KEY,m); }catch(e){}
+  const B=state.bybit; if(B){ B.entryMode=m; B.limitEntry=(m!=="market"); saveBB(); }
+}
+const TRADECFG_KEY="bybit_trade_cfg_v1"; // риск% и макс.позиций: общий ключ, чтобы фон не перезаписывал
+function tradeCfg(){ try{ const v=JSON.parse(localStorage.getItem(TRADECFG_KEY)||"{}"); return {riskPct:1, maxPos:clamp(Number(v.maxPos)||MAX_POS_DEF,MAX_POS_MIN,MAX_POS_MAX)}; }catch(e){ return {riskPct:1, maxPos:MAX_POS_DEF}; } }
+function saveTradeCfg(c){ try{ localStorage.setItem(TRADECFG_KEY,JSON.stringify(c)); }catch(e){} }
+function loadBB(){
+  const def={key:"",secret:"",enabled:false,log:[],steps:{},equity:0,wallet:0,baseEquity:0,capUsd:1000,limitEntry:true};
+  try{ const v=JSON.parse(localStorage.getItem(BB_KEY)||"null"); if(v&&typeof v==="object") return {...def,...v}; }catch(e){}
+  return def;
+}
+function saveBB(){ try{ localStorage.setItem(BB_KEY,JSON.stringify(state.bybit)); }catch(e){} }
+function bbLog(msg,ok){
+  const B=state.bybit; if(!B) return;
+  B.log.push({ts:Date.now(),msg,ok});
+  B.log=B.log.slice(-30);
+  saveBB(); renderBB();
+}
+async function bbHmac(secret,payload){
+  const enc=new TextEncoder();
+  const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("HMAC",k,enc.encode(payload));
+  return [...new Uint8Array(sig)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function bbReq(method,path,params,tries=2){
+  const B=state.bybit;
+  if(!B.key||!B.secret) throw new Error("сначала введи демо API key и secret");
+  const qs=method==="GET"&&params?new URLSearchParams(params).toString():"";
+  const body=method==="POST"?JSON.stringify(params||{}):"";
+  const url=BB_API+path+(qs?"?"+qs:"");
+  let lastErr=null;
+  for(let attempt=0;attempt<=tries;attempt++){
+    const ts=String(Date.now()), recv="20000";
+    const sign=await bbHmac(B.secret,ts+B.key+recv+(method==="GET"?qs:body));
+    try{
+      const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),10000);
+      const r=await fetch(url,{method,signal:ctl.signal,headers:{
+        "X-BAPI-API-KEY":B.key,"X-BAPI-TIMESTAMP":ts,"X-BAPI-RECV-WINDOW":recv,
+        "X-BAPI-SIGN":sign,"X-BAPI-SIGN-TYPE":"2",
+        ...(method==="POST"?{"Content-Type":"application/json"}:{})},
+        body:method==="POST"?body:undefined});
+      clearTimeout(t);
+      const txt=await r.text();
+      let j; try{ j=JSON.parse(txt); }catch(e){ throw new Error("HTTP "+r.status+" от Bybit (блокировка сети? нужен VPN)"); }
+      if(j.retCode!==0) throw new Error("Bybit: "+(j.retMsg||("HTTP "+r.status)));
+      B.connOk=true; B.connFails=0; B.lastOkTs=Date.now(); B.lastErr="";
+      return j.result;
+    }catch(e){
+      lastErr=e;
+      B.connFails=(B.connFails||0)+1;
+      const transient=/Failed to fetch|NetworkError|abort|timeout|429|10006|10016|HTTP 5|HTTP 403/i.test(e.message);
+      if(attempt<tries && transient){ await new Promise(r=>setTimeout(r,300*(attempt+1))); continue; }
+      break;
+    }
+  }
+  throw lastErr||new Error("Bybit недоступен");
+}
+async function bbStep(symbol){
+  const B=state.bybit;
+  if(B.steps[symbol]) return B.steps[symbol];
+  const r=await bbReq("GET","/v5/market/instruments-info",{category:"linear",symbol});
+  const it=(r.list||[])[0], f=it&&it.lotSizeFilter;
+  const maxOrd=parseFloat(f&&f.maxOrderQty||"1e9"), maxMkt=parseFloat(f&&f.maxMktOrderQty||"1e9");
+  const info={v:2, step:parseFloat(f&&f.qtyStep||"0.001"), min:parseFloat(f&&f.minOrderQty||"0"),
+    max:Math.min(maxOrd,maxMkt), minNotional:parseFloat(f&&f.minNotionalValue||"0"),
+    tick:parseFloat((it&&it.priceFilter&&it.priceFilter.tickSize)||"0.01")};
+  B.steps[symbol]=info; saveBB();
+  return info;
+}
+function syncTraderToBybit(){
+  const B=state.bybit, T=state.trader;
+  if(!TRADER_OWNER) return; // UI-страница не имеет права перезаписывать состояние трейдера
+  if(!B||!B.equity||!T) return;
+  // старт задаётся капиталом ($200), дальше прибыль/убыток копится в бумажном счёте и капитал растёт
+  const cap=Number(B.capUsd)>0?Number(B.capUsd):B.equity;
+  const eqUse=Math.min(B.equity,cap);
+  if(T._capBase!==cap){ // первый запуск или смена капитала вручную
+    const upnl=traderEquity()-T.cash;
+    T.cash=eqUse-upnl;
+    T._capBase=cap;
+    const L0=T.learn; if(L0) L0.peak=eqUse;
+  }
+  const maxRisk=traderEquity()*tradeCfg().riskPct/100;
+  for(const p of T.open||[]) if(p.kind!=="bottom" && (p.riskUsd||0)>maxRisk) p.riskUsd=maxRisk;
+  saveTrader();
+}
+async function bbRefreshEquity(){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret||!bybitOn()) return;
+  try{
+    const w=await bbReq("GET","/v5/account/wallet-balance",{accountType:"UNIFIED"});
+    const acc=(w.list||[])[0]||{};
+    B.equity=Number(acc.totalEquity||0); B.wallet=Number(acc.totalWalletBalance||0);
+    const u0=(acc.coin||[]).find(x=>x.coin==="USDT");
+    B.usdt=Number(u0&&(u0.walletBalance||u0.equity)||0);
+    if(!B.baseEquity) B.baseEquity=B.equity;
+    saveBB(); syncTraderToBybit(); renderTrader();
+  }catch(e){
+    const st=$("bb-status"); if(st) st.textContent="✗ "+e.message;
+    if(!B.lastErrTs || Date.now()-B.lastErrTs>10*60000){ B.lastErrTs=Date.now(); bbLog("Нет связи с Bybit: "+e.message,false); }
+  }
+  bbRefreshExecs(); bbRefreshClosed(); bbReconcile();
+}
+// Гибридный вход: лимит ждёт, но если цена ушла от входа на 0.3R — отменяем лимит и входим по маркету.
+async function bbChaseLimit(px){
+  const B=state.bybit;
+  if(!B||!mirrorOn()||!bybitOn()||!TRADER_OWNER) return;
+  const T=state.trader; if(!T) return;
+  // отмена неисполненной второй половины через 3 минуты
+  for(const p of (T.open||[])){
+    if(!p.splitOrderId) continue;
+    if(Date.now()-(p.splitTs||0)>3*60000){
+      try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.splitOrderId}); }catch(e){}
+      p.splitOrderId=null; saveTrader();
+      bbLog("Лимит второй половины "+p.symbol.replace("USDT","")+" не исполнился за 3 мин — отменён",false);
+    }
+  }
+  for(const p of (T.open||[])){
+    if(p.mirrored!=="limit") continue;
+    const cur=px[p.symbol]; if(!cur) continue;
+    const moved=p.dir*(cur-p.entry)/(p.rDist||1);
+    if(moved<=0.3) continue;
+    try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.limitOrderId}); }catch(e){}
+    try{
+      const pl=await bbReq("GET","/v5/position/list",{category:"linear",symbol:p.symbol});
+      const has=(pl.list||[]).some(x=>Math.abs(Number(x.size))>0 && (x.side==="Buy")===(p.dir===1));
+      if(has){ p.mirrored="ok"; saveTrader(); continue; } // лимит всё-таки исполнился
+    }catch(e){}
+    p.mirrored="err"; p.marketOnly=true; // следующая отправка будет маркетом
+    saveTrader();
+    bybitMirrorOpen(p);
+    bbLog("Цена ушла от лимита на "+moved.toFixed(2)+"R — входим по маркету "+p.symbol.replace("USDT",""),true);
+  }
+}
+async function bbRefreshExecs(){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret||!bybitOn()) return;
+  const since=histSince();
+  try{
+    let all=[], cursor=null;
+    for(let page=0;page<5;page++){
+      const params={category:"linear",limit:"100"};
+      if(cursor) params.cursor=cursor;
+      const r=await bbReq("GET","/v5/execution/list",params);
+      const list=r.list||[];
+      all=all.concat(list);
+      cursor=r.nextPageCursor;
+      if(!cursor||!list.length) break;
+      if(since && list.some(x=>Number(x.execTime)<since)) break; // старше точки сброса не нужны
+    }
+    const seen=new Set();
+    B.execs=all.filter(x=>{ const id=x.execId||(x.symbol+x.execTime+x.execQty+x.execPrice); if(seen.has(id)) return false; seen.add(id); return true; })
+      .map(x=>({t:Number(x.execTime),symbol:x.symbol,side:x.side,qty:Number(x.execQty),
+        price:Number(x.execPrice),fee:Number(x.execFee||0),closedPnl:Number(x.closedPnl||0),orderId:x.orderId}));
+    saveBB(); renderBB();
+  }catch(e){ const el=$("bb-exec-sum"); if(el) el.textContent="✗ исполнения: "+e.message; }
+}
+// Закрытые позиции с биржи: closedPnl уже включает комиссии (проверено на сделке).
+async function bbRefreshClosed(){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret||!bybitOn()) return;
+  const since=histSince();
+  try{
+    let all=[], cursor=null;
+    for(let page=0;page<5;page++){
+      const params={category:"linear",limit:"100"};
+      if(cursor) params.cursor=cursor;
+      const r=await bbReq("GET","/v5/position/closed-pnl",params);
+      const list=r.list||[];
+      all=all.concat(list);
+      cursor=r.nextPageCursor;
+      if(!cursor||!list.length) break;
+      if(since && list.some(x=>Number(x.updatedTime)<since)) break;
+    }
+    B.closedList=all.map(x=>({t:Number(x.updatedTime),symbol:x.symbol,side:x.side,qty:Number(x.qty),
+      pnl:Number(x.closedPnl||0),entry:x.avgEntryPrice,exit:x.avgExitPrice}));
+    saveBB(); renderBB(); renderTrader();
+  }catch(e){}
+}
+let bbKeepBusy=false;
+async function bbConnect(silent){
+  const B=state.bybit;
+  try{ localStorage.setItem(CONN_KEY,"1"); }catch(e){}
+  const kEl=$("bb-key"), sEl=$("bb-secret");
+  const k=(kEl&&kEl.value||"").trim(), s=(sEl&&sEl.value||"").trim();
+  if(k) B.key=k; if(s) B.secret=s;
+  saveBB();
+  if(!silent && $("bb-status")) $("bb-status").textContent="Проверяем подключение…";
+  try{
+    const w=await bbReq("GET","/v5/account/wallet-balance",{accountType:"UNIFIED"});
+    const acc=(w.list||[])[0]||{};
+    B.equity=Number(acc.totalEquity||0); B.wallet=Number(acc.totalWalletBalance||0);
+    const u0=(acc.coin||[]).find(x=>x.coin==="USDT");
+    B.usdt=Number(u0&&(u0.walletBalance||u0.equity)||0);
+    if(!B.baseEquity) B.baseEquity=B.equity;
+    B.connOk=true; B.connFails=0; B.lastOkTs=Date.now(); B.lastErr="";
+    // при первом успешном подключении сразу включаем отправку/синхронизацию стопов (если пользователь не отключал вручную)
+    try{ if(localStorage.getItem(MIRROR_KEY)==null){ localStorage.setItem(MIRROR_KEY,"1"); B.enabled=true; } }catch(e){}
+    saveBB(); syncTraderToBybit(); renderTrader();
+    bbRefreshExecs(); bbRefreshClosed(); bbReconcile();
+    if($("bb-status")) $("bb-status").textContent="✓ Подключено · демо-баланс "+fmtMoney(Number(acc.totalEquity||0));
+    if(!silent) bbLog("Подключение успешно, демо-баланс "+fmtMoney(Number(acc.totalEquity||0)),true);
+    return true;
+  }catch(e){
+    B.lastErr=e.message; saveBB();
+    if($("bb-status")) $("bb-status").textContent="✗ "+e.message+(/Failed to fetch|403/.test(e.message)?" (API Bybit недоступен из этой сети — нужен VPN)":"");
+    if(!silent) bbLog("Ошибка подключения: "+e.message,false);
+    return false;
+  }
+}
+// Постоянный keepalive: каждые 10 сек лёгкая проверка демо-счёта; при сбое — авто-реконнект.
+async function bbKeepalive(){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret||!bybitOn()||bbKeepBusy) return false;
+  bbKeepBusy=true;
+  try{
+    const w=await bbReq("GET","/v5/account/wallet-balance",{accountType:"UNIFIED"});
+    const acc=(w.list||[])[0]||{};
+    B.equity=Number(acc.totalEquity||0); B.wallet=Number(acc.totalWalletBalance||0);
+    const u0=(acc.coin||[]).find(x=>x.coin==="USDT");
+    B.usdt=Number(u0&&(u0.walletBalance||u0.equity)||0);
+    B.connOk=true; B.connFails=0; B.lastOkTs=Date.now(); B.lastErr="";
+    saveBB();
+    if(!B._synced){ B._synced=true; await bbConnect(true); } // полная сверка позиций после старта/восстановления
+    return true;
+  }catch(e){
+    B.lastErr=e.message; saveBB();
+    if((B.connFails||0)>=1){
+      bbLog("Bybit: связь прервалась ("+e.message+"), переподключаемся…",false);
+      const ok=await bbConnect(true);
+      if(ok) bbReconcile(); // после восстановления сразу сверяем позиции и стопы
+    }
+    return false;
+  }finally{ bbKeepBusy=false; }
+}
+async function bbPlace(symbol,side,qty,reduceOnly,sl,tp,px,linkId,limitPx){
+  let info=await bbStep(symbol);
+  // старый кэш без tickSize/лимитов рыночного ордера (v) — перезапрашиваем
+  if(typeof info!=="object"||!info.tick||info.v!==2){ state.bybit.steps[symbol]=null; info=await bbStep(symbol); }
+  const step=info.step, min=info.min||0, max=info.max||1e9, tick=info.tick||0.01;
+  let q=Math.floor(qty/step)*step;
+  if(q>max) q=Math.floor(max/step)*step;
+  if(!(q>0)) throw new Error("объём "+qty.toFixed(6)+" меньше шага "+step);
+  if(q<min) throw new Error("объём "+q+" меньше минимального "+min+" (шаг "+step+")");
+  if(!reduceOnly && px>0 && info.minNotional>0 && q*px<info.minNotional)
+    throw new Error("номинал "+(q*px).toFixed(2)+" USDT меньше минимума "+info.minNotional);
+  const dec=Math.max(0,(String(step).split(".")[1]||"").length);
+  const pdec=Math.max(0,(String(tick).split(".")[1]||"").length);
+  const roundP=v=>(Math.round(v/tick)*tick).toFixed(pdec);
+  const params={category:"linear",symbol,side,orderType:limitPx?"Limit":"Market",qty:q.toFixed(dec)};
+  if(limitPx) params.price=roundP(+limitPx);
+  if(linkId) params.orderLinkId=String(linkId).slice(0,36);
+  if(reduceOnly) params.reduceOnly=true;
+  else{
+    // Стоп-лосс на входе НЕ ставим (sl=0). Тейк ставим только если задан явно.
+    if(sl) { params.stopLoss=roundP(+sl); params.slTriggerBy="LastPrice"; params.tpslMode="Full"; }
+    else if(tp && px>0 && tp>px*0.2 && tp<px*5){ params.takeProfit=roundP(+tp); params.tpTriggerBy="LastPrice"; params.tpslMode="Full"; }
+  }
+  return bbReq("POST","/v5/order/create",params);
+}
+// Плечо 5x перед открытием LONG (кешируется на символ)
+async function bbSetLeverage(symbol,lev){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret) return;
+  B.lev=B.lev||{};
+  if(Number(B.lev[symbol])===lev) return;
+  try{
+    await bbReq("POST","/v5/position/set-leverage",{category:"linear",symbol,buyLeverage:String(lev),sellLeverage:String(lev)});
+    B.lev[symbol]=lev; saveBB();
+  }catch(e){ /* позиция уже открыта или плечо не меняется — продолжаем */ }
+}
+// Динамическое сопровождение на бирже: trailingStop (по расстоянию в цене) с activePrice.
+// До достижения activePrice стоп НЕ существует → «стопплосс не ставим»; после активации
+// пол следует за пиком и фиксирует прибыль на $1 ниже пика. Работает даже при убитом приложении.
+async function bbArmTrailing(pos,force){
+  const B=state.bybit;
+  if(!B||!mirrorOn()||!bybitOn()||pos.mirrored!=="ok"||!pos.trailDist||!pos.trailActive) return false;
+  const now=Date.now();
+  if(!force && (pos.trailArmTs||0)>now-30000) return !!pos.trailArmed;
+  pos.trailArmTs=now;
+  try{
+    let info=await bbStep(pos.symbol);
+    if(typeof info!=="object"||!info.tick||info.v!==2){ B.steps[pos.symbol]=null; info=await bbStep(pos.symbol); }
+    const tick=info.tick||0.01, pdec=Math.max(0,(String(tick).split(".")[1]||"").length);
+    const r=v=>(Math.round(v/tick)*tick).toFixed(pdec);
+    await bbReq("POST","/v5/position/trading-stop",{
+      category:"linear",symbol:pos.symbol,tpslMode:"Full",positionIdx:0,
+      takeProfit:"0", stopLoss:"0",
+      trailingStop:r(pos.trailDist), activePrice:r(pos.trailActive)
+    });
+    pos.trailArmed=true; saveTrader();
+    bbLog("Сопровождение на бирже "+pos.symbol.replace("USDT","")+": трейлинг "+r(pos.trailDist)+" с активации "+r(pos.trailActive)+" (без стопа на входе)",true);
+    return true;
+  }catch(e){
+    if(!/not modified/i.test(e.message)) bbLog("Не выставлен трейлинг "+pos.symbol.replace("USDT","")+": "+e.message,false);
+    return false;
+  }
+}
+function bybitMirrorOpen(pos){
+  const B=state.bybit;
+  if(!B||!mirrorOn()||!bybitOn()) return;
+  if(pos.mirrored==="pending"||pos.mirrored==="ok"||pos.mirrored==="limit"||pos.mirrored==="split") return;
+  const side=pos.dir===1?"Buy":"Sell";
+  const link=("m"+pos.ts+"L_"+(pos.limitTries||0));
+  const notional=pos.qty*pos.entry;
+  (async()=>{
+    await bbSetLeverage(pos.symbol,LEVERAGE);
+    let r;
+    //-marketOnly для «от дна»: вход по рынку, без лимита, чтобы не пропустить отскок
+    pos.mirrored="pending";
+    try{
+      r=await bbPlace(pos.symbol,side,pos.qty,false,0,0,pos.entry,link,0);
+    }catch(e){ pos.mirrored="err"; bbLog("Не отправлен вход "+pos.symbol.replace("USDT","")+": "+e.message,false); saveTrader(); return; }
+    pos.mirrored="ok";
+    bbLog("Открыт "+pos.side+" "+pos.symbol.replace("USDT","")+" · $"+notional.toFixed(0)+" · плечо "+LEVERAGE+"x · без SL, "+trailLabel(pos.entry,pos.dir)+" · цена активации "+fmtPrice(pos.trailActive||0)+" (id "+((r&&r.orderId)||"?")+")",true);
+    saveTrader();
+    try{ await bbRefreshPositions(); }catch(e){}
+    try{ await bbArmTrailing(pos,true); }catch(e){}
+    bbRefreshExecs();
+  })();
+}
+async function bybitMirrorClose(p){
+  const B=state.bybit;
+  if(!B||!mirrorOn()||!bybitOn()) return;
+  if(p.splitOrderId){
+    try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.splitOrderId}); }catch(e){}
+    p.splitOrderId=null;
+  }
+  if(p.mirrored==="limit"){
+    try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.limitOrderId}); bbLog("Лимит на вход "+p.symbol.replace("USDT","")+" отменён (позиция закрыта в трейдере)",true); }catch(e){}
+    return;
+  }
+  if(p.mirrored!=="ok"&&p.mirrored!=="pending") return; // вход не ушёл на биржу — закрывать нечего
+  try{
+    const pl=await bbReq("GET","/v5/position/list",{category:"linear",symbol:p.symbol});
+    const ex=(pl.list||[]).find(x=>Math.abs(Number(x.size))>0 && (x.side==="Buy")===(p.dir===1));
+    if(!ex){ bbLog("Закрытие "+p.symbol.replace("USDT","")+": на бирже позиции уже нет (сработал SL/TP)",true); return; }
+    const q=Math.min(p.qty,Number(ex.size));
+    const r=await bbPlace(p.symbol,p.dir===1?"Sell":"Buy",q,true,0,0,0,"c"+p.ts);
+    bbLog("Закрыт "+p.side+" "+p.symbol.replace("USDT","")+" · "+q.toFixed(4)+" → Bybit демо (id "+((r&&r.orderId)||"?")+")",true);
+    bbRefreshExecs(); bbRefreshPositions();
+  }catch(e){ bbLog("Не отправлено закрытие "+p.symbol.replace("USDT","")+": "+e.message,false); }
+}
+// Сверка локальных позиций с биржей: уже открытые на Bybit помечаем ok,
+// остальные (позиция открылась до подключения или отправка не удалась) дозеркаливаем.
+async function bbRefreshPositions(){
+  const B=state.bybit;
+  if(!B||!B.key||!B.secret) return null;
+  try{
+    const pl=await bbReq("GET","/v5/position/list",{category:"linear",settleCoin:"USDT"});
+    B.positions=(pl.list||[]).filter(x=>Math.abs(Number(x.size))>0).map(x=>{
+      const mark=Number(x.markPrice||0), size=Number(x.size), feeEst=mark*size*0.00055; // оценка комиссии закрытия
+      return {symbol:x.symbol, side:x.side==="Buy"?"LONG":"SHORT", size, entry:Number(x.avgPrice),
+        mark, pnl:Number(x.unrealisedPnl||0), feeEst, pnlNet:Number(x.unrealisedPnl||0)-feeEst,
+        sl:x.stopLoss||"", tp:x.takeProfit||""};
+    });
+    // пик чистой прибыли каждой биржевой позиции (сбрасывается, когда позиция исчезла)
+    B.posPeak=B.posPeak||{};
+    const seen={};
+    for(const x of B.positions){
+      const k=x.symbol+":"+x.side; seen[k]=1;
+      const prev=B.posPeak[k];
+      B.posPeak[k]=prev==null?x.pnlNet:Math.max(prev,x.pnlNet);
+    }
+    for(const k of Object.keys(B.posPeak)) if(!seen[k]) delete B.posPeak[k];
+    saveBB(); renderBB();
+    return B.positions;
+  }catch(e){ return null; }
+}
+// Закрыть биржевую позицию целиком (reduceOnly) прямо из таблицы.
+async function bbCloseExchange(symbol){
+  const B=state.bybit, p=(B.positions||[]).find(x=>x.symbol===symbol);
+  if(!p) return;
+  try{
+    await bbPlace(symbol,p.side==="LONG"?"Sell":"Buy",p.size,true,0,0,0,("x"+symbol+Date.now()).slice(0,36));
+    bbLog("Закрыта биржевая позиция "+symbol.replace("USDT","")+" · "+p.size,true);
+    bbRefreshPositions(); bbRefreshExecs();
+  }catch(e){ bbLog("Не закрыта "+symbol.replace("USDT","")+": "+e.message,false); }
+}
+// Подтянуть стоп на бирже под новый уровень (не чаще раза в 2 минуты на позицию).
+function recordSl(p,to,why){
+  p.slHistory=p.slHistory||[];
+  const last=p.slHistory[p.slHistory.length-1];
+  if(last && Math.abs(last.to-to)<1e-12) return;
+  p.slHistory.push({ts:Date.now(),from:p.sl,to,why});
+  p.slHistory=p.slHistory.slice(-60);
+}
+async function bbSyncStop(p,force){
+  const B=state.bybit;
+  if(!B||!mirrorOn()||!bybitOn()||p.mirrored!=="ok") return;
+  const now=Date.now();
+  if(!force && now-(p.slSyncTs||0)<10000) return; // не чаще раза в 10 секунд на позицию
+  if(p.slSynced && Math.abs(p.sl-p.slSynced)<0.05*(p.rDist||1)) return; // стоп почти не сдвинулся
+  p.slSyncTs=now;
+  try{
+    let info=await bbStep(p.symbol);
+    if(typeof info!=="object"||!info.tick||info.v!==2){ state.bybit.steps[p.symbol]=null; info=await bbStep(p.symbol); }
+    const tick=info.tick||0.01, pdec=Math.max(0,(String(tick).split(".")[1]||"").length);
+    const px=(Math.round(p.sl/tick)*tick).toFixed(pdec);
+    await bbReq("POST","/v5/position/trading-stop",{category:"linear",symbol:p.symbol,stopLoss:px,tpslMode:"Full",slTriggerBy:"LastPrice"});
+    p.slSynced=Number(px);
+    bbLog("Стоп на бирже подтянут "+p.symbol.replace("USDT","")+" → "+px,true);
+  }catch(e){
+    if(/not modified/i.test(e.message)){ p.slSynced=Number(p.sl); return; } // стоп уже стоит на этом уровне
+    bbLog("Не удалось подтянуть стоп "+p.symbol.replace("USDT","")+": "+e.message,false);
+  }
+}
+async function bbReconcile(){
+  const B=state.bybit; if(!B||!B.key||!B.secret||!bybitOn()) return;
+  const positions=await bbRefreshPositions();
+  if(!mirrorOn()||!positions) return;
+  if(!TRADER_OWNER) return; // сверка и зеркалирование — только в фоновой странице, иначе дубли ордеров
+  try{
+    const by={}; for(const x of positions) by[x.symbol]=x.side;
+    const T=state.trader; if(!T) return;
+    let orders=[]; try{ orders=((await bbReq("GET","/v5/order/realtime",{category:"linear",settleCoin:"USDT"})).list)||[]; }catch(e){}
+    const orderById={}; for(const o of orders) orderById[o.orderId]=o;
+    const gone=[];
+    for(const p of (T.open||[])){
+      if(p.mirrored==="limit"){
+        if(by[p.symbol]===p.side){ // лимит исполнился (возможно частично)
+          p.mirrored="ok";
+          const o=orderById[p.limitOrderId];
+          if(o){ try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.limitOrderId}); }catch(e){} }
+          continue;
+        }
+        const o=orderById[p.limitOrderId];
+        if(o && Date.now()-(p.limitTs||0)>3*60000){
+          try{ await bbReq("POST","/v5/order/cancel",{category:"linear",symbol:p.symbol,orderId:p.limitOrderId}); }catch(e){}
+          const pl2=await bbReq("GET","/v5/position/list",{category:"linear",symbol:p.symbol});
+          const has=(pl2.list||[]).some(x=>Math.abs(Number(x.size))>0 && (x.side==="Buy")===(p.dir===1));
+          if(has) p.mirrored="ok";
+          else { p.mirrored="err"; if((p.limitTries||0)>=2) p.marketOnly=true; }
+          bbLog("Лимит на "+p.symbol.replace("USDT","")+" не исполнился за 3 мин → "+(has?"исполнен":"отменён, следующая попытка "+(p.marketOnly?"по маркету":"лимитом")),has);
+        }
+        continue;
+      }
+      if(by[p.symbol]===p.side){ p.mirrored="ok"; if(!p.trailArmed) bbArmTrailing(p); continue; }
+      if(p.mirrored==="ok"){ gone.push(p); continue; } // на бирже закрылась по трейлингу/развороту → закрываем и виртуальную
+      if(p.mirrored==="pending") continue;
+      bybitMirrorOpen(p);
+    }
+    for(const p of gone){ p.mirrored="gone"; closePos(p,p.last||p.entry,"Закрыто на Bybit"); }
+    if(gone.length) T.open=T.open.filter(p=>!gone.includes(p));
+    // подхватываем биржевые позиции без пары в трейдере
+    const tfm={"15":15,"60":60,"240":240,"D":1440,"W":10080,"M":43200}[state.tf]||60;
+    for(const x of positions){
+      if((T.open||[]).some(p=>p.symbol===x.symbol)) continue;
+      if(T.open.length>=tradeCfg().maxPos) break;
+      const entry=x.entry, qty=x.size;
+      if(!(entry>0&&qty>0)) continue;
+      const dir=x.side==="LONG"?1:-1;
+      const h=trailParams(entry,qty,dir);
+      T.open.push({symbol:x.symbol,dir,side:x.side,kind:"adopted",hedge:false,entry,last:x.mark||entry,
+        qty,sl:0,tp:h.tpPx,trailDist:h.dist,trailActive:h.activePx,
+        riskUsd:Math.min(qty*entry/LEVERAGE,traderEquity()*0.2),
+        mirrored:"ok",trail:false,atrEntry:entry*0.01,rDist:entry*0.01,ext:entry,score:0,tf:state.tf,ts:Date.now(),
+        maxMs:72*3600000,notional:qty*entry,lev:LEVERAGE,tags:["взято-с-биржи"],snap:null});
+      learnEvent(T,"Подхвачена биржевая "+x.side+" "+x.symbol.replace("USDT","")+" · "+x.size+" (без стопа, "+trailLabel(entry,dir)+")");
+      bbArmTrailing(T.open[T.open.length-1],true);
+    }
+    saveTrader(); renderTrader();
+  }catch(e){}
+}
+function bbTradeStats(useAll){
+  const B=state.bybit;
+  const since=useAll?0:histSince();
+  const closed=(B.closedList||[]).filter(x=>!since||x.t>=since);
+  const realizedNet=closed.reduce((s,x)=>s+x.pnl,0);
+  const upnl=(B.positions||[]).reduce((s,x)=>s+(x.pnlNet??x.pnl??0),0);
+  return {closedN:closed.length, realizedNet, upnl, net:realizedNet+upnl};
+}
+function bbResetHistory(){
+  const B=state.bybit; if(!B) return;
+  try{ localStorage.setItem(BBSINCE,String(Date.now())); }catch(e){}
+  B.log=[];
+  saveBB(); renderBB(); renderTrader();
+  bbLog("Старая история скрыта, PnL считается с этого момента",true);
+}
+let bbHistFilter="all"; // фильтр истории закрытых позиций Bybit: all | win | loss
+function renderBB(){
+  const B=state.bybit; if(!B||!$("bb-log")) return;
+  $("bb-order").textContent="Отправка сделок: "+(mirrorOn()?"вкл":"выкл");
+  $("bb-order").style.color=mirrorOn()?"var(--yellow)":"";
+  $("bb-conn").textContent=bybitOn()?"Отключить Bybit":"Подключить Bybit";
+  $("bb-conn").style.color=bybitOn()?"":"var(--yellow)";
+  if(B.key) $("bb-key").value=B.key;
+  if($("bb-cap")) $("bb-cap").value=String(B.capUsd??1000);
+  if($("bb-limit")){
+    const mktPct=Math.round((Number(B.splitMkt)||0.8)*100);
+    $("bb-limit").textContent="Вход: "+(entryMode()==="market"?"маркет":entryMode()==="limit"?"лимит":mktPct+"/"+(100-mktPct));
+  }
+  $("bb-log").innerHTML=B.log.slice().reverse().map(x=>
+    '<div style="font-size:11px;margin:2px 0;color:'+(x.ok?"var(--green)":"var(--red)")+'">'+new Date(x.ts).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+' · '+esc(x.msg)+'</div>'
+  ).join("")||'<div style="font-size:11px;color:var(--muted)">Пока пусто. Введи демо-ключи и нажми «Подключить».</div>';
+  const bpos=B.positions||[];
+  const vOpen=(state.trader&&state.trader.open)||[];
+  $("bb-positions").innerHTML=bpos.length?bpos.map(x=>{
+    const hasPair=vOpen.some(v=>v.symbol===x.symbol && (v.dir===1?"LONG":"SHORT")===x.side);
+    return '<tr style="font-size:11px"><td>'+esc(x.symbol.replace("USDT",""))+(!hasPair?'<small style="color:#f0c758"> · нет в трейдере</small>':"")+'<small>вход '+fmtPrice(x.entry)+' · '+x.size+'</small></td>'+
+    '<td><span class="badge '+x.side+'">'+x.side+'</span></td>'+
+    '<td class="'+((x.pnlNet??x.pnl)>=0?"up":"down")+'" style="font-weight:700">'+((x.pnlNet??x.pnl)>=0?"+":"−")+'$'+Math.abs(x.pnlNet??x.pnl).toFixed(2)+'</td>'+
+    '<td>'+fmtPrice(x.mark)+'</td>'+
+    '<td>−$'+(x.feeEst||0).toFixed(2)+'</td>'+
+    '<td>'+(x.sl?fmtPrice(x.sl):"—")+' / '+(x.tp?fmtPrice(x.tp):"—")+'</td>'+
+    '<td><button data-bbtrig="'+esc(x.symbol)+'">Триггер</button> <button data-bbclose="'+esc(x.symbol)+'">Закрыть</button></td></tr>';
+  }).join(""):'<tr><td colspan="7" class="empty">Позиций на Bybit нет</td></tr>';
+  $("bb-positions").querySelectorAll("[data-bbclose]").forEach(b=>b.onclick=()=>bbCloseExchange(b.dataset.bbclose));
+  $("bb-positions").querySelectorAll("[data-bbtrig]").forEach(b=>b.onclick=async()=>{
+    const sym=b.dataset.bbtrig;
+    let idx=((state.trader&&state.trader.open)||[]).findIndex(p=>p.symbol===sym);
+    if(idx<0){ try{ await bbReconcile(); }catch(e){} idx=((state.trader&&state.trader.open)||[]).findIndex(p=>p.symbol===sym); }
+    if(idx>=0){ openTraderDetail("open",idx); const el=$("td-trig-edit"); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); }
+    else { try{ localStorage.setItem("bybit_virt_show_v1","1"); }catch(e){} applyVirt(); bbLog("Позиция "+sym.replace("USDT","")+" ещё не подхвачена в трейдер — попробуй «Триггер» ещё раз через несколько секунд",false); }
+  });
+  const up=bpos.reduce((s,x)=>s+(x.pnlNet??x.pnl??0),0);
+  $("bb-pos-sum").textContent=bpos.length?("Открыто "+bpos.length+" · нереализованный PnL с комиссиями "+(up>=0?"+":"−")+"$"+Math.abs(up).toFixed(2)):"";
+  const exAll=B.execs||[];
+  const since=histSince();
+  const ex=since?exAll.filter(x=>x.t>=since):exAll;
+  $("bb-execs").innerHTML=ex.length?ex.map(x=>
+    '<tr style="font-size:11px"><td>'+new Date(x.t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+'</td>'+
+    '<td>'+esc(x.symbol.replace("USDT",""))+'</td><td>'+x.side+'</td><td>'+x.qty+'</td><td>'+fmtPrice(x.price)+'</td>'+
+    '<td>'+(x.fee<0?"−":"")+'$'+Math.abs(x.fee).toFixed(4)+'</td>'+
+    '<td>'+(x.closedPnl?(x.closedPnl>=0?"+":"−")+'$'+Math.abs(x.closedPnl).toFixed(2):"—")+'</td></tr>'
+  ).join(""):'<tr><td colspan="7" class="empty">Пока пусто</td></tr>';
+  const cp=ex.reduce((s,x)=>s+x.closedPnl,0), fe=ex.reduce((s,x)=>s+x.fee,0);
+  // реализованный PnL по фактическим исполнениям (FIFO; closedPnl демо-API не отдаёт)
+  const ps={}; let realized=0;
+  for(const x of ex.slice().sort((a,b)=>a.t-b.t)){
+    const s=ps[x.symbol]||(ps[x.symbol]={qty:0,avg:0});
+    const q=x.qty*(x.side==="Buy"?1:-1);
+    if(s.qty===0||Math.sign(s.qty)===Math.sign(q)){
+      s.avg=(s.avg*Math.abs(s.qty)+x.price*Math.abs(q))/(Math.abs(s.qty)+Math.abs(q)); s.qty+=q;
+    }else{
+      const closeQty=Math.min(Math.abs(q),Math.abs(s.qty));
+      realized+=(x.price-s.avg)*closeQty*Math.sign(s.qty);
+      s.qty+=q; if(Math.abs(s.qty)<1e-12) s.qty=0;
+    }
+  }
+  const feesNet=fe>0?-fe:fe;
+  const net=realized+feesNet;
+  $("bb-exec-sum").textContent=ex.length?("Последние "+ex.length+" исполнений: реализовано "+(realized>=0?"+":"−")+"$"+Math.abs(realized).toFixed(2)+" · комиссии $"+Math.abs(fe).toFixed(2)+" · итого "+(net>=0?"+":"−")+"$"+Math.abs(net).toFixed(2)):"";
+  // История закрытых позиций Bybit (closed-pnl: PnL уже с вычетом комиссий)
+  const cl=(B.closedList||[]).slice().sort((a,b)=>b.t-a.t);
+  const wins=cl.filter(x=>x.pnl>0), losses=cl.filter(x=>x.pnl<0);
+  const sumW=wins.reduce((s,x)=>s+x.pnl,0), sumL=losses.reduce((s,x)=>s+x.pnl,0);
+  const shown=bbHistFilter==="win"?wins:bbHistFilter==="loss"?losses:cl;
+  $("bb-closed").innerHTML=shown.length?shown.map(x=>{
+    const pct=Number(x.entry)>0?(x.pnl/(Number(x.entry)*Math.abs(Number(x.qty)||1))*100):0;
+    return '<tr style="font-size:11px"><td>'+new Date(x.t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+'</td>'+
+      '<td>'+esc(String(x.symbol||"").replace("USDT",""))+'</td>'+
+      '<td><span class="badge '+x.side+'">'+esc(x.side||"")+'</span></td>'+
+      '<td>'+fmtPrice(Number(x.entry))+' → '+fmtPrice(Number(x.exit))+'</td>'+
+      '<td>'+esc(x.qty)+'</td>'+
+      '<td class="'+(x.pnl>=0?"up":"down")+'" style="font-weight:700">'+(x.pnl>=0?"+":"−")+'$'+Math.abs(x.pnl).toFixed(2)+' ('+fmtPct(pct)+')</td></tr>';
+  }).join(""):'<tr><td colspan="6" class="empty">'+(bbHistFilter==="win"?"Закрытых в плюс пока нет":bbHistFilter==="loss"?"Закрытых в минус пока нет":"Закрытых позиций на Bybit пока нет")+'</td></tr>';
+  $("bb-closed-sum").textContent=cl.length
+    ? ("Закрыто "+cl.length+" · в плюс "+wins.length+" (+$"+sumW.toFixed(2)+") · в минус "+losses.length+" (−$"+Math.abs(sumL).toFixed(2)+") · итого "+(sumW+sumL>=0?"+":"−")+"$"+Math.abs(sumW+sumL).toFixed(2))
+    : "";
+  renderMainPnl();
 }
 function closePos(p,exit,reason){
   const T=state.trader;
@@ -785,96 +1778,217 @@ function closePos(p,exit,reason){
   }
   L.recent=L.recent.slice(-30);
   T.closed.push({symbol:p.symbol,side:p.side,kind:p.kind||"trend",hedge:!!p.hedge,hedgeWhy:p.hedgeWhy||null,entry:p.entry,exit,qty:p.qty,pnl,fee,
-    pnlPct:p.entry?p.dir*(exit-p.entry)/p.entry*100:0,reason,score:p.score,openTs:p.ts,closeTs:Date.now(),tf:p.tf,snap:p.snap||null,riskUsd:p.riskUsd,sl:p.sl,tp:p.tp});
+    pnlPct:p.entry?p.dir*(exit-p.entry)/p.entry*100:0,reason,score:p.score,openTs:p.ts,closeTs:Date.now(),tf:p.tf,slHistory:p.slHistory||[],peakPnl:p.ext!=null?p.dir*(p.ext-p.entry)*p.qty:null,snap:p.snap||null,riskUsd:p.riskUsd,sl:p.sl,tp:p.tp});
   while(T.closed.length>200) T.closed.shift();
+  try{ appNotify(p.symbol.replace("USDT","")+" · "+reason, "PnL "+(pnl>=0?"+":"−")+"$"+Math.abs(pnl).toFixed(2)+" · капитал $"+T.cash.toFixed(2)); }catch(e){}
+  bybitMirrorClose(p);
 }
-function traderTick(results){
+// Условие «монета на дне + потенциал повторного роста» (строго LONG, активные монеты, тепловая карта).
+// Контекст «на дне» и первый отскок не обязаны быть в одной свече: дноConfirm = нижняя половина диапазона
+// + перепроданность/свип/отрицательный ход, а триггер = любой из признаков выкупа дна.
+function bottomSetup(a){
+  if(a.symbol&&HEAVY.has(a.symbol)) return false;
+  if(!a.c||a.c.length<30) return false;
+  const c=a.c, last=c[c.length-1], prev=c[c.length-2], atr=a.atr||a.price*0.015;
+  const win=c.slice(-72);
+  let lo=Infinity, hi=-Infinity;
+  for(const k of win){ lo=Math.min(lo,k.low); hi=Math.max(hi,k.high); }
+  const pos=hi>lo?(a.price-lo)/(hi-lo)*100:50;
+  if(pos>15) return false; // только нижние 15% диапазона
+  const nearLow=(a.price-lo)/lo*100<=5;
+  const washed = a.rsi<=45 || a.sweep>0 || (a.div&&a.div.bull) || Number(a.change)<0 || nearLow;
+  if(!washed) return false;
+  const bounceStrong = last.low<=lo*1.005 && (last.close-last.low)>=0.8*atr;
+  const sweepBottom = a.sweep>0 && nearLow;
+  if(!nearLow && !bounceStrong && !sweepBottom) return false; // нужен отбой у самого дна
+  const body=last.close-last.open, prevBody=prev.close-prev.open;
+  const bullBody = body>=0.5*atr && (a.volRatio||0)>=1.0;
+  const breakoutUp = last.close>prev.high;
+  const twoCandle = prevBody<0 && body>0 && last.close>prev.close && last.low>=prev.low*0.999;
+  if(!(bounceStrong||(bullBody&&breakoutUp)||twoCandle)) return false;
+  if(a.price<last.close*0.995) return false; // живая цена проваливается ниже закрытия — не ловим падающий нож
+  const h=a.liq||liqHeat(a);
+  if(!(h.up>0)) return false;                          // нет кластеров шорт-ликвидаций выше
+  if(h.ws && h.down>h.up*2.5) return false;            // реальные ликвидации: сильный каскад вниз
+  if(!h.ws && h.down>h.up*3.5) return false;           // расчётная карта: подавляющий магнит вниз
+  return true;
+}
+function topSetup(a){
+  if(a.symbol&&HEAVY.has(a.symbol)) return false;
+  if(!a.c||a.c.length<30) return false;
+  const c=a.c,last=c[c.length-1],prev=c[c.length-2],atr=a.atr||a.price*0.015;
+  const win=c.slice(-72);let lo=Infinity,hi=-Infinity;
+  for(const k of win){lo=Math.min(lo,k.low);hi=Math.max(hi,k.high);}
+  const pos=hi>lo?(a.price-lo)/(hi-lo)*100:50;
+  if(pos<85) return false; // только верхние 15% диапазона
+  const nearHigh=(hi-a.price)/hi*100<=5;
+  const washed=a.rsi>=55||a.sweep<0||(a.div&&a.div.bear)||Number(a.change)>0||nearHigh;
+  if(!washed) return false;
+  const rejectedNearHigh = last.high>=hi*0.995 && (last.high-last.close)>=0.8*atr;
+  const sweepTop = a.sweep<0 && nearHigh;
+  if(!nearHigh && !rejectedNearHigh && !sweepTop) return false; // нужен отбой у самого верха
+  const body=last.close-last.open,prevBody=prev.close-prev.open;
+  const bearBody=body<=-0.5*atr&&(a.volRatio||0)>=1.0;
+  const breakdown=last.close<prev.low; // подтверждение: закрытие ниже минимума прошлой свечи
+  const twoCandle=prevBody>0&&body<0&&last.close<prev.close&&breakdown;
+  if(!(rejectedNearHigh||(bearBody&&breakdown)||twoCandle)) return false;
+  if(a.price>last.close*1.005) return false; // живая цена уже отскочила вверх — не гонимся
+  const h=a.liq||liqHeat(a);
+  if(!(h.down>0)) return false;
+  if(h.ws&&h.up>h.down*2.5) return false;
+  if(!h.ws&&h.up>h.down*3.5) return false;
+  return true;
+}
+// Медвежий разворот: импульс вниз с объёмом / пробой предыдущего минимума / тепловая карта развернулась вниз
+function reversalDown(a,p){
+  if(!a||!a.c||a.c.length<3) return false;
+  const last=a.c[a.c.length-1], prev=a.c[a.c.length-2];
+  const body=last.close-last.open, atr=a.atr||(p?p.entry:last.close)*0.01;
+  const bear=body<=-0.8*atr && (a.volRatio||0)>=1.0;
+  const broke=last.close<prev.low;
+  const h=a.liq||liqHeat(a);
+  const heatDown=h.ready && h.down>0 && h.down>h.up*1.8;
+  return (bear && (a.score<=-20 || broke || heatDown)) || (heatDown && body<=-0.4*atr);
+}
+function reversalUp(a,p){
+  if(!a||!a.c||a.c.length<3) return false;
+  const last=a.c[a.c.length-1],prev=a.c[a.c.length-2];
+  const body=last.close-last.open,atr=a.atr||(p?p.entry:last.close)*0.01;
+  const bull=body>=0.8*atr&&(a.volRatio||0)>=1.0;
+  const broke=last.close>prev.high;
+  const h=a.liq||liqHeat(a);
+  const heatUp=h.ready&&h.up>0&&h.up>h.down*1.8;
+  return (bull&&(a.score>=20||broke||heatUp))||(heatUp&&body>=0.4*atr);
+}
+// Динамическое сопровождение: стопа нет до срабатывания триггера.
+// Для LONG пол = пик − $1 (или $1 прибыли), для SHORT = минимум + $1 и опускается за ценой.
+function trailAdvance(p){
+  if(!(p.trailDist>0)||!(p.trailActive>0)) return;
+  const cur=p.last||p.entry;
+  p.ext=p.ext==null?cur:(p.dir===1?Math.max(p.ext,cur):Math.min(p.ext,cur));
+  const hit=p.dir===1?cur>=p.trailActive:cur<=p.trailActive;
+  const floorOf=()=>p.dir===1?p.ext-p.trailDist:p.ext+p.trailDist;
+  if(hit&&!p.trail){
+    p.trail=true;p.sl=floorOf();
+    recordSl(p,p.sl,"сопровождение: активация ("+trailLabel(p.entry,p.dir)+")");
+    try{appNotify("Сопровождение "+p.symbol.replace("USDT",""),"Триггер сработал: стоп на $1 от пика");}catch(e){}
+  }
+  if(p.trail){
+    const fl=floorOf(),better=p.sl==null||p.sl===0||(p.dir===1?fl>p.sl:fl<p.sl);
+    if(better){recordSl(p,fl,"сопровождение: новый экстремум");p.sl=fl;}
+  }
+}
+// Разворот: ужесточение импульса вниз / устойчивый откат → ТОЛЬКО закрываем LONG, встречный SHORT не открываем
+function reverseGuard(T,bySym,onScan){
+  // Reverse guard disabled: hold position until trailing trigger/stop or timeout.
+  return;
+}
+function traderTick(results,onScan){
+  if(!TRADER_OWNER) return; // торговлю и стопы ведёт только фоновая страница (или браузер целиком)
+  // восстановление из бэкапа: фоновая страница подхватывает файл, импортированный в окне
+  if(TRADER_OWNER){
+    try{
+      const rt=Number(localStorage.getItem("bybit_restore_v1")||0), cur=state.trader||{};
+      if(rt && rt!==(cur._restoredAt||0)){ state.trader=loadTrader(); state.trader._restoredAt=rt; renderTrader(); }
+    }catch(e){}
+  }
   const T=state.trader; if(!T) return;
   T.learn=T.learn||initLearn(T.closed);
   const L=T.learn;
+  // mark-цены всех биржевых позиций: обновляют цену даже для монет вне топ-500 тикеров
+  const marks={};
+  try{ for(const x of ((state.bybit&&state.bybit.positions)||[])) if(x.symbol&&Number(x.mark)>0) marks[x.symbol]=Number(x.mark); }catch(e){}
   const bySym={}; results.forEach(a=>bySym[a.symbol]=a);
   const tfMin={"15":15,"60":60,"240":240,"D":1440,"W":10080,"M":43200}[state.tf]||60;
+  const tfMinOf=tf=>({"15":15,"60":60,"240":240,"D":1440,"W":10080,"M":43200}[tf]||60);
+  reverseGuard(T,bySym,!!onScan); // разворот → только закрытие LONG, встречный SHORT не открываем
   T.open=T.open.filter(p=>{
+    if(marks[p.symbol]) p.last=marks[p.symbol];
     const a=bySym[p.symbol]; if(a) p.last=a.price;
     const cur=p.last||p.entry;
+    p.ext = p.ext==null ? cur : (p.dir===1?Math.max(p.ext,cur):Math.min(p.ext,cur));
+    if(p.trailDist>0) trailAdvance(p);
     let reason=null, exit=null;
-    if(p.dir===1){ if(cur>=p.tp){reason="TP";exit=p.tp;} else if(cur<=p.sl){reason="SL";exit=p.sl;} }
-    else { if(cur<=p.tp){reason="TP";exit=p.tp;} else if(cur>=p.sl){reason="SL";exit=p.sl;} }
-    if(!reason && p.kind==="trend" && a && ((p.dir===1&&a.score<=-40)||(p.dir===-1&&a.score>=40))){ reason="Разворот сигнала"; exit=cur; }
-    const maxMs=(p.maxMs||24*tfMin*60000);
-    if(!reason && Date.now()-p.ts>maxMs){ reason="Таймаут"; exit=cur; }
+    if(p.sl>0 && (p.dir===1?cur<=p.sl:cur>=p.sl)){
+      const lock=p.dir*(p.sl-p.entry)*p.qty-(p.entry+p.sl)*p.qty*BE_FEE;
+      reason="Сопровождение: фиксация +$"+Math.max(0,lock).toFixed(0)+" чистыми"; exit=p.sl;
+    }
+    const maxMs=(p.maxMs||72*3600000);
+    if(!reason && Date.now()-p.ts>maxMs){ reason="Таймаут 72ч"; exit=cur; }
     if(reason){ closePos(p,exit,reason); return false; }
     return true;
   });
   // обучение: масштаб риска по просадке от пика equity
   const eq0=traderEquity();
-  L.peak=Math.max(L.peak||1000,eq0);
+  L.peak=Math.max(L.peak||START_CASH,eq0);
   const ddNow=L.peak>0?(L.peak-eq0)/L.peak*100:0;
   const newScale=ddNow>12?0.5:1;
   if(newScale!==L.riskScale){
     L.riskScale=newScale;
     learnEvent(T,newScale===0.5?("Просадка "+ddNow.toFixed(1)+"% от пика — риск на сделку временно ×0.5"):("Просадка ушла — риск восстановлен ×1"));
   }
-  if(T.enabled){
-    // Трейдер решает сам. Трендовые входы: |скор| >= 50 (или >= 60 по монете на испытательном сроке).
-    // Быстрые импульсные входы: тело свечи >= ATR и объём >= 1.4x среднего, скор в ту же
-    // сторону >= 30; цель 1.5 ATR, стоп 1 ATR, максимум 6 свечей. Лимит: суммарный риск <= 15% equity.
-    const minAtrPct={"15":0.2,"60":0.5,"240":1.0,"D":2.0}[state.tf]??0.5;
-    const openRisk=()=>T.open.reduce((s,p)=>s+(p.riskUsd||0),0);
-    const tryOpen=(a,dir,kind)=>{
-      if(T.open.length>=T.maxPos) return false;
-      const same=T.open.filter(p=>p.symbol===a.symbol);
-      if(kind==="hedge"){ if(same.some(p=>p.hedge)) return false; }
-      else if(same.length) return false;
-      if(T.cooldowns && Date.now()<(T.cooldowns[a.symbol]||0)) return false;
-      if((a.atrPct||0)<minAtrPct) return false;
-      const eq=traderEquity(); if(!(eq>0)) return false;
+  if(tradeEnabled()){
+    // СТРОГО LONG: активные монеты «на дне» с импульсом повторного роста + тепловая карта ликвидаций.
+    // Номинал $200–300, плечо 5x, одновременно до 10 позиций, стоп-лосс не ставим.
+    const minAtrPctOf=tf=>(MIN_ATR_PCT[tf]??0.5);
+    const maxPos=tradeCfg().maxPos;
+    const rank=x=>((bottomSetup(x)||topSetup(x))?1000:0)+Math.abs(x.liq?x.liq.score:0)+Math.abs(x.score);
+    const ranked=results.slice().sort((x,y)=>rank(y)-rank(x));
+    for(const a of ranked){
+      if(T.open.length>=maxPos) break;
+      if(HEAVY.has(a.symbol)) continue;
+      if(T.open.some(p=>p.symbol===a.symbol)) continue;
+      if(T.cooldowns && Date.now()<(T.cooldowns[a.symbol]||0)) continue;
+      if(false){}
+      if(Math.abs(Number(a.change)||0)<MIN_MOVE24) continue;
+      if((Number(a.turnover)||0)<MIN_TURNOVER_USD) continue;
+      if((a.atrPct||0)<minAtrPctOf(a.tf||state.tf)) continue;
       const bs=L.bySym[a.symbol];
-      if((kind==="fast"||kind==="hedge") && bs && bs.streak>=2) return false; // на испытательном сроке быстрые/хедж запрещены
-      const baseRisk=eq*T.riskPct/100*(L.riskScale||1);
-      const riskUsd=kind==="hedge" ? baseRisk*0.5 : kind==="fast" ? baseRisk*0.7 : baseRisk*clamp(Math.abs(a.score)/50,0.6,1.0);
-      if(openRisk()+riskUsd>eq*0.15) return false; // предохранитель суммарного риска
-      const slM=kind==="trend"?1.5:1.0, tpM=kind==="trend"?3:1.5, holdC=kind==="trend"?24:6;
-      const sl=a.price-dir*slM*a.atr, tp=a.price+dir*tpM*a.atr;
-      const dist=Math.abs(a.price-sl); if(!(dist>0)) return false;
-      const stopPct=dist/a.price*100;
-      if(kind==="trend"&&stopPct<1.0) return false; // движение стопа должно покрывать комиссии с запасом
-      if(kind!=="trend"&&stopPct<0.7) return false;
-      T.open.push({symbol:a.symbol,dir,side:dir===1?"LONG":"SHORT",kind,hedge:kind==="hedge",hedgeWhy:kind==="hedge"?((a.sweep||0)===dir?"sweep":"impulse"):null,entry:a.price,last:a.price,
-        qty:riskUsd/dist,sl,tp,riskUsd,score:Math.round(a.score),tf:state.tf,ts:Date.now(),maxMs:holdC*tfMin*60000,
-        snap:{rsi:a.rsi,adx:a.adx,atrRank:a.atrRank,funding:a.funding,volRatio:a.volRatio,atr:a.atr,atrPct:a.atrPct,change:a.change,sweep:a.sweep||0,
-          factors:(a.factors||[]).map(f=>({n:f.n,c:Math.round(f.c),d:f.d}))}});
-      return true;
-    };
-    for(const a of results){
-      const bs=L.bySym[a.symbol];
-      const need=bs&&bs.streak>=2?60:50;
-      if(Math.abs(a.score)>=need) tryOpen(a,a.score>0?1:-1,"trend");
-    }
-    if(T.fast===true) for(const a of results){
-      if(!a.c||!a.c.length) continue;
-      const last=a.c[a.c.length-1];
-      const body=last.close-last.open;
-      if(Math.abs(body) < 1.0*(a.atr||0)) continue;
-      if((a.volRatio||0) < 1.4) continue;
-      const imp=body>0?1:-1;
-      if(Math.sign(a.score)!==imp || Math.abs(a.score)<30) continue;
-      tryOpen(a,imp,"fast");
-    }
-    if(T.hedge!==false) for(const a of results){
-      const main=T.open.find(p=>p.symbol===a.symbol&&p.kind==="trend");
-      if(!main) continue;
-      if(T.open.some(p=>p.symbol===a.symbol&&p.hedge)) continue;
-      const sw=a.sweep||0;
-      let trig=sw===-main.dir;
-      if(!trig && a.c && a.c.length){
-        const last=a.c[a.c.length-1];
-        const body=last.close-last.open;
-        const imp=body>0?1:body<0?-1:0;
-        if(imp===-main.dir && Math.abs(body)>=1.0*(a.atr||0) && (a.volRatio||0)>=1.4) trig=true;
+      if(bs && bs.streak>=3) continue; // монета на испытательном сроке
+      const isLong=bottomSetup(a),isShort=!isLong&&topSetup(a);
+      if(!isLong&&!isShort) continue;
+      { // дно/пик должны подтверждаться на старших таймфреймах
+        const tfArr=["15","60","240","D","W"], myTf=a.tf||state.tf, ti=tfArr.indexOf(myTf);
+        let badTf=false;
+        if(ti>=0) for(const htf of tfArr.slice(ti+1,ti+3)){
+          const r=results.find(x=>x.symbol===a.symbol && (x.tf||state.tf)===htf);
+          const needHtf=(myTf==="15"||myTf==="60");
+          if(!r||!r.c||r.c.length<30){ if(needHtf) badTf=true; continue; }
+          let lo2=Infinity,hi2=-Infinity;
+          for(const k of r.c.slice(-72)){ lo2=Math.min(lo2,k.low); hi2=Math.max(hi2,k.high); }
+          if(!(hi2>lo2)){ if(needHtf) badTf=true; continue; }
+          const rp=(r.price-lo2)/(hi2-lo2)*100;
+          if(isLong && rp>(htf==="60"?35:40)) badTf=true;
+          if(isShort && rp<(htf==="60"?65:60)) badTf=true;
+        }
+        if(badTf) continue;
       }
-      if(!trig) continue;
-      tryOpen(a,-main.dir,"hedge");
+      let sizeMul=1;
+      { // фильтр рынка (мягкий): против тренда BTC вход вдвое меньше, при сильном тренде запрещён
+        const bt=state.btcTrend||{}, b60=bt["60"], bD=bt["D"];
+        if(b60&&bD){
+          if(isLong && b60.score<=-20 && bD.score<=-20){ if(b60.score<=-40 && bD.score<=-40) continue; sizeMul=0.5; }
+          if(isShort && b60.score>=20 && bD.score>=20){ if(b60.score>=40 && bD.score>=40) continue; sizeMul=0.5; }
+        }
+      }
+      const dir=isLong?1:-1,side=isLong?"LONG":"SHORT";
+      const sc=dir===1?(a.score||0):-(a.score||0);
+      const lq=dir===1?(a.liq?a.liq.score:0):-(a.liq?a.liq.score:0);
+      const strength=clamp((lq+sc+100)/200,0,1);
+      const notional=Math.round(clamp(Math.round(ENTRY_NOTIONAL_MIN+(ENTRY_NOTIONAL_MAX-ENTRY_NOTIONAL_MIN)*strength),ENTRY_NOTIONAL_MIN,ENTRY_NOTIONAL_MAX)*sizeMul);
+      const qty=notional/a.price;
+      const h=trailParams(a.price,qty,dir);
+      const pos={symbol:a.symbol,dir,side,kind:isLong?"bottom":"top",hedge:false,
+        entry:a.price,last:a.price,ext:a.price,qty,sl:0,tp:h.tpPx,trailDist:h.dist,trailActive:h.activePx,
+        riskUsd:notional/LEVERAGE,notional,lev:LEVERAGE,
+        mirrored:false,trail:false,atrEntry:a.atr,rDist:a.price*0.01,score:Math.round(a.score),
+        tf:a.tf||state.tf,ts:Date.now(),maxMs:72*3600000,
+        snap:{rsi:a.rsi,adx:a.adx,atrRank:a.atrRank,funding:a.funding,volRatio:a.volRatio,atr:a.atr,atrPct:a.atrPct,change:a.change,sweep:a.sweep||0,
+          liq:a.liq?{up:a.liq.up,down:a.liq.down,score:a.liq.score,ws:a.liq.ws}:null,
+          factors:(a.factors||[]).map(f=>({n:f.n,c:Math.round(f.c),d:f.d}))}};
+      T.open.push(pos);
+      bybitMirrorOpen(pos);
+      try{appNotify("Открыт "+side,pos.symbol.replace("USDT","")+" · $"+notional+" · "+LEVERAGE+"x · без SL · "+trailLabel(pos.entry,dir));}catch(e){}
     }
   }
   saveTrader();
@@ -887,7 +2001,7 @@ async function tryImportBot(){
     if(!r.ok) return;
     const v=await r.json();
     if(v && typeof v.cash==="number" && Array.isArray(v.open) && Array.isArray(v.closed)){
-      state.trader={cash:1000,enabled:true,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},...v};
+      state.trader={cash:START_CASH,enabled:true,riskPct:1,maxPos:MAX_POS_DEF,open:[],closed:[],cooldowns:{},...v};
       saveTrader();
       const m=$("tr-msg"); if(m) m.textContent="Показаны сделки фонового бота (импорт выполнен автоматически).";
     }
@@ -895,40 +2009,85 @@ async function tryImportBot(){
 }
 function renderTrader(){
   const T=state.trader; if(!T || !$("tr-stats")) return;
-  const eq=traderEquity(), upnl=eq-T.cash, totalPnl=T.cash-(T.start||100)+upnl;
+  const eq=traderEquity(), upnl=eq-T.cash, totalPnl=T.cash-START_CASH+upnl;
   const wins=T.closed.filter(c=>c.pnl>0).length;
   const card=(t,v,c,id)=>'<div class="stat"'+(id?' id="'+id+'" style="cursor:pointer"':'')+'><b style="'+(c?"color:"+c:"")+'">'+v+'</b><span>'+t+'</span></div>';
+  const B=state.bybit;
+  const connected=B&&B.equity;
+  const st=connected?bbTradeStats(!!(B&&B.pnlAll)):null;
   $("tr-stats").innerHTML=
-    card("Баланс (закрыто)",fmtMoney(T.cash))+
-    card("Equity",fmtMoney(eq))+
-    card("PnL всего",(totalPnl>=0?"+":"−")+"$"+Math.abs(totalPnl).toFixed(2), totalPnl>=0?"var(--green)":"var(--red)")+
-    card("Открыто",T.open.length)+
-    card("Сделок закрыто 👆",T.closed.length,null,"tr-closed-card")+
-    card("Win rate",T.closed.length?Math.round(wins/T.closed.length*100)+"%":"—");
+    connected
+      ? card("Капитал в работе / всего",fmtMoney(eq)+" / "+fmtMoney(B.equity),"var(--yellow)")
+      : card("Баланс (вирт.)",fmtMoney(T.cash))+
+        card("Equity (вирт.)",fmtMoney(eq))+
+        card("PnL всего",(totalPnl>=0?"+":"−")+"$"+Math.abs(totalPnl).toFixed(2), totalPnl>=0?"var(--green)":"var(--red)")+
+        card("Открыто",T.open.length)+
+        card("Сделок закрыто 👆",T.closed.length,null,"tr-closed-card")+
+        card("Win rate",T.closed.length?Math.round(wins/T.closed.length*100)+"%":"—");
+  const earnEl=$("bb-earn");
+  if(earnEl){
+    const s2=connected&&st?st:bbTradeStats(true);
+    earnEl.innerHTML='<div class="card" style="padding:10px;margin-top:8px">'+
+      (connected?"":'<div style="font-size:11px;color:#f0c758;margin-bottom:2px">нет связи с Bybit — последние сохранённые данные</div>')+
+      '<div id="bb-earn-card" style="cursor:pointer;font-size:22px;font-weight:700;color:'+(s2.realizedNet>=0?"var(--green)":"var(--red)")+'">Чистыми: '+(s2.realizedNet>=0?"+":"−")+"$"+Math.abs(s2.realizedNet).toFixed(2)+'</div>'+
+      '<div style="font-size:15px;font-weight:600;margin-top:2px;color:'+(s2.net>=0?"var(--green)":"var(--red)")+'">Общий'+(B.pnlAll?" (весь счёт)":" (с последнего сброса)")+': '+(s2.net>=0?"+":"−")+"$"+Math.abs(s2.net).toFixed(2)+'</div>'+
+      '<div style="font-size:12px;color:var(--muted)">закрыто '+s2.closedN+' сделок · PnL Bybit с комиссиями · в открытых '+(s2.upnl>=0?"+":"−")+"$"+Math.abs(s2.upnl).toFixed(2)+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-top:2px">нажми на сумму, чтобы переключить период</div></div>';
+  }
+  const ec=$("bb-earn-card");
+  if(ec) ec.onclick=()=>{ state.bybit.pnlAll=!state.bybit.pnlAll; saveBB(); renderTrader(); };
   const cc=$("tr-closed-card"); if(cc) cc.onclick=()=>{ const t=$("tr-closed-title"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:"smooth"}); };
   const L=T.learn||initLearn(T.closed);
   const prob=Object.entries(L.bySym).filter(([,v])=>v.streak>=2).map(([s,v])=>s.replace("USDT","")+" (серия "+v.streak+")");
   const recentWr=L.recent.length?Math.round(L.recent.reduce((a,b)=>a+b,0)/L.recent.length*100):null;
   const learnEl=$("tr-learn");
   if(learnEl) learnEl.innerHTML=
-    '<div style="color:var(--muted);font-size:11px;margin-bottom:6px">🧠 ЧЕМУ НАУЧИЛСЯ (самообучение)</div>'+
-    '<div style="font-size:12.5px">Лонги: <b>'+(L.long.w+L.long.l?Math.round(L.long.w/(L.long.w+L.long.l)*100)+"%":"—")+'</b> ('+L.long.w+'✓/'+L.long.l+'✗) · '+
+    '<div style="font-size:12.5px;margin-top:6px">Лонги: <b>'+(L.long.w+L.long.l?Math.round(L.long.w/(L.long.w+L.long.l)*100)+"%":"—")+'</b> ('+L.long.w+'✓/'+L.long.l+'✗) · '+
     'Шорты: <b>'+(L.short.w+L.short.l?Math.round(L.short.w/(L.short.w+L.short.l)*100)+"%":"—")+'</b> ('+L.short.w+'✓/'+L.short.l+'✗) · '+
     'последние сделки winrate: <b>'+(recentWr==null?"—":recentWr+"%")+'</b> · риск сейчас: <b>×'+(L.riskScale||1)+'</b></div>'+
     (prob.length?'<div style="font-size:12px;color:#f0c758;margin-top:4px">Монеты на испытательном сроке (порог |60|, без быстрых сделок): '+prob.join(", ")+'</div>':'')+
     (L.events&&L.events.length?'<div style="font-size:11.5px;color:var(--muted);margin-top:6px">'+L.events.slice(-5).map(e=>"<div>• "+esc(e)+"</div>").join("")+"</div>":"");
-  $("tr-toggle").textContent="Торговля: "+(T.enabled?"вкл":"выкл");
-  $("tr-hedge").textContent="Хедж: "+(T.hedge===false?"выкл":"вкл");
-  $("tr-fast").textContent="Быстрые: "+(T.fast===true?"вкл":"выкл");
-  $("tr-risk").value=String(T.riskPct); $("tr-max").value=String(T.maxPos);
+  $("tr-toggle").textContent="Торговля: "+(tradeEnabled()?"вкл":"выкл");
+  $("tr-rev").textContent="Разворот: "+(revCfg().enabled?"закрывать":"не закрывать");
+  try{
+    const hb=Number(localStorage.getItem("bybit_bg_hb_v1")||0), age=hb?Math.round((Date.now()-hb)/1000):null;
+    $("tr-bg").textContent="Фоновый сервис: "+(age==null?"нет отметки":age<=10?"жив ("+age+" сек назад)":"НЕ ОТВЕЧАЕТ ("+age+" сек)");
+    $("tr-bg").style.color=(age!=null&&age<=10)?"var(--green)":"var(--red)";
+  }catch(e){}
+  const diag=$("tr-diag");
+  if(diag){
+    const rc0=revCfg();
+    const Bdiag=state.bybit||{}, ageB=Bdiag.lastOkTs?Math.round((Date.now()-Bdiag.lastOkTs)/1000):null;
+    const connTxt=(Bdiag.connOk&&ageB!=null&&ageB<=30)
+      ? '<span style="color:var(--green)">✓ подключено ('+ageB+' сек назад)</span>'
+      : '<span style="color:var(--red)">✗ '+(Bdiag.lastErr?'нет связи: '+esc(String(Bdiag.lastErr))+' (нужен VPN/другая сеть)':'нет ответа от Bybit')+'</span>';
+    const liqN=Object.values(LIQ).reduce((s,a)=>s+a.length,0);
+    const btNow=state.btcTrend||{};
+    const btTxt=tf=>(btNow[tf]?btNow[tf].signal+" "+Math.round(btNow[tf].score):"—");
+    diag.innerHTML='<div>Bybit: '+connTxt+'</div>'+
+      '<div style="margin-top:3px">BTC тренд: 1H '+btTxt("60")+' · 1D '+btTxt("D")+' (против тренда вход ×0.5; при обоих ≤ −40 / ≥ +40 запрещён)</div>'+
+      '<div style="margin-top:3px">триггер <b style="color:var(--green)">+$'+TP_NET_USD.toFixed(0)+'</b> прибыли · стоп-лосс на входе: <b>не ставим</b> · трейлинг <b>$'+TRAIL_DIST_PRICE_USD.toFixed(0)+'</b> от экстремума · разворот: <b>'+(rc0.enabled?"закрыть":"выкл")+'</b> · номинал $'+ENTRY_NOTIONAL_MIN+'–'+ENTRY_NOTIONAL_MAX+' · плечо '+LEVERAGE+'×</div>'+
+      '<div style="margin-top:3px">Тепловая карта ликвидаций: <b>'+(LIQ_WS_OK?"WS Bybit активен":"расчётная модель")+'</b> · событий: '+liqN+'</div>'+
+      (T.open.length?T.open.map(p=>{
+        const cur=p.last||p.entry, peak=p.ext!=null?p.ext:cur;
+        const movePct=p.entry?(peak-p.entry)/p.entry*100:0;
+        return '<div style="margin-top:4px;border-top:1px solid var(--line);padding-top:4px"><b>'+esc(p.symbol.replace("USDT",""))+' '+p.side+'</b> · вход '+fmtPrice(p.entry)+' · сейчас '+fmtPrice(cur)+
+          ' · пик '+fmtPrice(peak)+' ('+movePct.toFixed(2)+'%)<br>пол сопровождения <b>'+(p.trail?fmtPrice(p.sl):"не активен (нужен триггер +$"+TRIGGER_STEP_USD.toFixed(0)+")")+
+          ' · активация '+fmtPrice(p.trailActive||0)+' · номинал $'+(p.notional||(p.qty*p.entry)).toFixed(0)+' · '+(p.lev||LEVERAGE)+'× · биржа '+(p.mirrored||'нет')+'</div>';
+      }).join(""):'<div style="margin-top:4px">Нет открытых позиций</div>');
+  }
+  $("tr-notify").textContent="Уведомления: "+(notifyOn()?"вкл":"выкл");
+  const tc0=tradeCfg();
+  $("tr-max").value=String(tc0.maxPos);
   $("tr-open").innerHTML = T.open.length ? T.open.map((p,i)=>{
     const cur=p.last||p.entry, pnl=p.dir*(cur-p.entry)*p.qty, pp=p.entry?p.dir*(cur-p.entry)/p.entry*100:0;
-    return '<tr data-tpos="'+i+'" style="cursor:pointer"><td class="sym">'+esc(p.symbol.replace("USDT",""))+'<small>'+(p.hedge?"🛡 хедж · ":p.kind==="fast"?"⚡ импульс · ":"")+'скор '+(p.score>0?"+":"")+p.score+' · риск $'+p.riskUsd.toFixed(2)+'</small></td>'+
+    const tag=(p.kind==="adopted"?"🔗 подхвачена · ":"🎯 от дна · ")+"$"+(p.notional||p.qty*p.entry).toFixed(0)+" · "+(p.lev||LEVERAGE)+"× · ";
+    return '<tr data-tpos="'+i+'" style="cursor:pointer"><td class="sym">'+esc(p.symbol.replace("USDT",""))+'<small>'+tag+'скор '+(p.score>0?"+":"")+(p.score||0)+' · биржа '+({ok:"✓",pending:"⏳",err:"✗",limit:"лимит",gone:"нет"}[p.mirrored]||"нет")+'</small></td>'+
       '<td><span class="badge '+p.side+'">'+p.side+'</span></td><td>'+fmtPrice(p.entry)+'</td><td>'+fmtPrice(cur)+'</td>'+
-      '<td>'+fmtPrice(p.sl)+' / '+fmtPrice(p.tp)+'</td>'+
-      '<td class="'+(pnl>=0?"up":"down")+'">'+(pnl>=0?"+":"−")+'$'+Math.abs(pnl).toFixed(2)+' ('+fmtPct(pp)+')</td>'+
+      '<td>'+(p.trail?"пол "+fmtPrice(p.sl):"без SL · трейлинг от "+fmtPrice(p.trailActive||p.tp))+'</td>'+
+      '<td class="'+(pnl>=0?"up":"down")+'">'+(pnl>=0?"+":"−")+'$'+Math.abs(pnl).toFixed(2)+' ('+fmtPct(pp)+')'+(p.ext!=null&&p.dir*(p.ext-p.entry)*p.qty>pnl?'<small> · пик +$'+(p.dir*(p.ext-p.entry)*p.qty).toFixed(2)+'</small>':'')+'</td>'+
       '<td><button data-tclose="'+i+'">Закрыть</button> <button data-topen="'+i+'">Разбор</button></td></tr>';
-  }).join("") : '<tr><td colspan="7" class="empty">Нет открытых позиций — трейдер сам ждёт сигнал |скор| ≥ 50</td></tr>';
+  }).join("") : '<tr><td colspan="7" class="empty">Нет открытых позиций — ждём активную монету «на дне» + подтверждение карты ликвидаций</td></tr>';
   $("tr-closed").innerHTML = T.closed.length ? T.closed.slice().reverse().map(c=>{
     const d=new Date(c.closeTs);
     return '<tr data-tclosed="'+c.closeTs+'" style="cursor:pointer"><td>'+d.toLocaleDateString("ru-RU")+' '+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+'</td>'+
@@ -945,6 +2104,7 @@ function renderTrader(){
   });
   $("tr-open").querySelectorAll("[data-tpos]").forEach(tr=>tr.onclick=()=>openTraderDetail("open",+tr.dataset.tpos));
   $("tr-closed").querySelectorAll("[data-tclosed]").forEach(tr=>tr.onclick=()=>openTraderDetail("closed",tr.dataset.tclosed));
+  renderBB();
 }
 
 function fmtDur(ms){
@@ -978,39 +2138,78 @@ function openTraderDetail(kind, key){
   const kv=[
     ["Цена входа",fmtPrice(p.entry)],
     [isClosed?"Цена выхода":"Текущая цена",fmtPrice(cur)],
-    ["Стоп (1.5 ATR)",fmtPrice(p.sl)],
-    ["Цель (3 ATR)",fmtPrice(p.tp)],
+    ["Стоп-лосс","не ставим"],
+    ["Пол сопровождения",p.sl>0?fmtPrice(p.sl):"не активен (до +$"+TP_NET_USD.toFixed(0)+")"],
+    ["Активация трейлинга",p.trailActive?fmtPrice(p.trailActive):"—"],
     ["Количество",p.qty.toFixed(p.qty<1?4:2)],
-    ["Риск на сделку","$"+(p.riskUsd||0).toFixed(2)],
+    ["Номинал / плечо","$"+(p.notional||p.qty*p.entry).toFixed(0)+" · "+(p.lev||LEVERAGE)+"×"],
     ["PnL сейчас",(pnl>=0?"+$":"−$")+Math.abs(pnl).toFixed(2)+" ("+fmtPct(pnlPct)+")"],
     ["Открыта",new Date(p.openTs||p.ts).toLocaleString("ru-RU")],
     ["Время в сделке",fmtDur(holdMs)],
     ["Размер позиции",fmtMoney(p.qty*p.entry)]
   ];
+  if(p.ext!=null){ const peakPnl=dir*(p.ext-p.entry)*p.qty; if(peakPnl>pnl) kv.push(["Пик прибыли","+$"+peakPnl.toFixed(2)]); }
+  if(isClosed && p.peakPnl!=null) kv.push(["Пик прибыли","+$"+Number(p.peakPnl).toFixed(2)]);
   if(p.snap){
     kv.push(["RSI на входе",(p.snap.rsi||0).toFixed(0)],["ADX на входе",(p.snap.adx||0).toFixed(0)],
       ["ATR перцентиль",(p.snap.atrRank!=null?p.snap.atrRank.toFixed(0):"—")],
       ["Фандинг на входе",((p.snap.funding||0)*100).toFixed(3)+"%"]);
   }
   $("td-kv").innerHTML=kv.map(x=>"<div><span>"+x[0]+"</span><b>"+x[1]+"</b></div>").join("");
+  const tBox=$("td-trig-edit");
+  if(!isClosed && p && p.qty>0){
+    tBox.style.display="";
+    const curTrig=p.trailActive||p.tp||0;
+    const curPlus=curTrig>0?dir*(curTrig-p.entry)*p.qty-(p.entry+curTrig)*p.qty*BE_FEE:0;
+    $("td-trig-price").value=curPlus.toFixed(2);
+    $("td-trig-cur").textContent=curTrig>0?("Сейчас: триггер при плюс $"+curPlus.toFixed(2)+" · цена "+fmtPrice(curTrig)):"";
+    $("td-trig-trail").value=((p.trailDist||0)*p.qty).toFixed(2);
+    $("td-trig-msg").textContent="";
+    $("td-trig-apply").onclick=()=>{
+      const msg=$("td-trig-msg");
+      const plusUsd=parseFloat(String($("td-trig-price").value).replace(",","."));
+      const tdUsd=parseFloat(String($("td-trig-trail").value).replace(",","."));
+      if(!(plusUsd>0)||!(tdUsd>0)){ msg.textContent="Введи плюс и трейлинг больше 0"; return; }
+      const gross=(plusUsd+2*p.entry*p.qty*BE_FEE)/(1-BE_FEE);
+      const np=p.entry+(dir===-1?-gross/p.qty:gross/p.qty);
+      p.trailActive=np; p.tp=np; p.trailDist=tdUsd/p.qty;
+      const c2=p.last||p.entry, ex=p.ext!=null?p.ext:c2;
+      const beyond=dir===1?c2>=np:c2<=np;
+      if(beyond){ p.trail=true; p.sl=dir===1?ex-p.trailDist:ex+p.trailDist; }
+      else { p.trail=false; p.sl=0; }
+      p.trailArmed=false; p.trailArmTs=0;
+      saveTrader();
+      if(p.mirrored==="ok") bbArmTrailing(p,true);
+      msg.textContent="Сохранено: триггер +$"+plusUsd.toFixed(2)+" (цена "+fmtPrice(np)+"), трейлинг $"+tdUsd.toFixed(2);
+      try{ appNotify("Триггер "+p.symbol.replace("USDT",""),"Новая цена "+fmtPrice(np)+" · трейлинг $"+tdUsd.toFixed(2)); }catch(e){}
+    };
+  } else tBox.style.display="none";
 
-  const dirWord=p.side==="LONG"?"лонг":"шорт";
-  const mult=clamp(Math.abs(p.score)/50,0.6,1.4);
   const whyParts=[];
-  whyParts.push("Трейдер открыл <b>"+dirWord+"</b> по <b>"+esc(p.symbol)+"</b>: итоговый скор <b>"+(p.score>0?"+":"")+p.score+"</b> прошёл авто-порог |50|. Скор не «голый» — он уже снижен фильтрами, если тренд слабый (ADX), нет подтверждения свечой или волатильность экстремальна, и усилен свипом ликвидности (±18), если цена выкупила стопы за пулом экстремумов.");
-  if(distStop>0){
-    whyParts.push("Размер рассчитан от риска: стоп стоит в 1.5×ATR от входа ("+fmtPrice(distStop)+", "+(distStop/p.entry*100).toFixed(2)+"%), поэтому при его срабатывании убыток будет примерно равен риску сделки <b>$"+(p.riskUsd||0).toFixed(2)+"</b>. Цель в 3×ATR даёт около +2R при достижении тейка.");
-  }
-  if(p.hedge) whyParts.push("Это <b>хедж-нога</b>: встречная позиция меньшим риском (×0.5). Триггер: "+(p.hedgeWhy==="impulse"?"импульсная свеча против основной сделки (тело ≥ ATR, объём ≥1.4×)":p.hedgeWhy==="sweep"?"свип ликвидности против основной сделки":"свип/импульс против основной сделки")+" — расчёт на краткосрочный откат/вынос стопов, пока основная нога ведёт тренд. Закрывается по своим TP/SL или за 6 свечей независимо.");
-  if(p.kind==="fast") whyParts.push("Это <b>быстрая импульсная сделка</b>: вход по свече с телом ≥ ATR и объёмом ≥1.4× среднего в сторону импульса при скоре от 30. Цель ближе (1.5 ATR), стоп уже (1 ATR), удержание максимум 6 свечей — не «в долгую».");
-  whyParts.push("Сделка будет закрыта при: достижении цели ("+fmtPrice(p.tp)+"), стопе ("+fmtPrice(p.sl)+"), развороте скора за ∓40 в противоположную сторону или таймауте 24 свечи"+(isClosed?" — в итоге сработало именно это условие (см. выше).":"."));
+  whyParts.push("Открыт <b>"+p.side+"</b> по <b>"+esc(p.symbol)+"</b> на сумму <b>$"+(p.notional||p.qty*p.entry).toFixed(0)+"</b> с плечом <b>"+(p.lev||LEVERAGE)+"×</b>. Вход по правилу выбранного направления (LONG — от дна, SHORT — от верха) с подтверждением импульса и тепловой карты ликвидаций. Скор на входе <b>"+(p.score>0?"+":"")+p.score+"</b>.");
+  if(p.snap&&p.snap.liq) whyParts.push("Тепловая карта на входе: шорт-ликвидации выше ~"+fmtMoney(p.snap.liq.up)+", лонг-ликвидации ниже ~"+fmtMoney(p.snap.liq.down)+" · "+(p.snap.liq.ws?"реальные события Bybit WS":"расчётная модель")+".");
+  whyParts.push("Стоп-лосс на входе <b>не ставим</b>. Триггер при чистой прибыли <b>+$3</b> (цена "+fmtPrice(p.trailActive||p.tp)+"), затем трейлинг <b>$1 прибыли</b> от пика. При развороте позиция закрывается; таймаут 72 ч.");
   $("td-decision").innerHTML=whyParts.map(t=>"<div style='margin-bottom:6px'>"+t+"</div>").join("");
 
   const facs=(p.snap&&p.snap.factors)||[];
-  $("td-why").innerHTML = facs.length ? facs.map(f=>{
+  let whyHtml = facs.length ? facs.map(f=>{
     const col=f.c>0?"var(--green)":f.c<0?"var(--red)":"var(--muted)";
     return '<div class="factor"><span class="n">'+esc(f.n)+'</span><span>'+esc(f.d)+'</span><span class="v" style="color:'+col+'">'+(f.c>0?"+":"")+f.c+'</span></div>';
   }).join("") : '<div class="hint">Снимок факторов на момент входа не сохранён (позиция открыта до обновления приложения).</div>';
+  // история подтягивания стопа, замок и синхронизация с биржей
+  const hist=(p.slHistory||[]);
+  const rD=p.rDist||Math.abs(p.entry-p.sl)||1;
+  const peakR=p.ext!=null?dir*(p.ext-p.entry)/rD:null;
+  const bc0=beCfg(), bcHit=hist.find(h=>/^стоп \+$/.test(h.why));
+  const bcNet=bcHit?((p.dir*(bcHit.to-p.entry)-(p.entry+bcHit.to)*BE_FEE)*(p.qty||1)):0;
+  const ladderHtml=bcHit
+    ? '<div style="font-size:12px;margin-top:6px;color:var(--green)">💰 '+esc(bcHit.why)+' · стоп '+fmtPrice(bcHit.to)+'</div>'
+    : "";
+  const syncHtml=(!isClosed && p.slSynced)?'<div style="font-size:11.5px;color:var(--muted);margin-top:2px">Стоп на бирже: '+fmtPrice(p.slSynced)+'</div>':"";
+  whyHtml += '<div style="margin-top:12px;color:var(--muted);font-size:11px">ИСТОРИЯ ПОЛА СОПРОВОЖДЕНИЯ</div>'+
+    (hist.length ? hist.map(h=>'<div style="font-size:12px;margin:2px 0">• '+new Date(h.ts).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+' · '+esc(h.why)+': '+fmtPrice(h.from)+' → <b>'+fmtPrice(h.to)+'</b></div>').join("") : '<div class="hint">Пол появится после срабатывания триггера +$'+TRIGGER_STEP_USD.toFixed(0)+'; до этого стоп-лосс не ставится.</div>')+
+    ladderHtml+syncHtml;
+  $("td-why").innerHTML = whyHtml;
   window.scrollTo(0,0);
 }
 
@@ -1079,6 +2278,15 @@ function updateStats(){
   $("s-long").textContent=state.data.filter(x=>x.signal==="LONG").length;
   $("s-short").textContent=state.data.filter(x=>x.signal==="SHORT").length;
   $("s-wait").textContent=state.data.filter(x=>x.signal==="WAIT").length;
+  renderMainPnl();
+}
+// Общий PnL по сделкам Bybit на главном экране (чистыми + открытые).
+function renderMainPnl(){
+  const el=$("s-bbpnl"); if(!el) return;
+  const B=state.bybit; if(!B){ el.textContent="—"; return; }
+  const st=bbTradeStats(true);
+  el.textContent=(st.net>=0?"+":"−")+"$"+Math.abs(st.net).toFixed(2);
+  el.style.color=st.net>=0?"var(--green)":"var(--red)";
 }
 
 /* ---------- график ---------- */
@@ -1145,13 +2353,15 @@ function openDetail(sym, keepScroll){
     ["Фандинг",(x.funding*100).toFixed(4)+"% / 8ч"],
     ["ATR перцентиль",(x.atrRank!=null?x.atrRank.toFixed(0):"—")+" / 100"],
     ["Откр. интерес", x.oiValue?fmtMoney(x.oiValue)+(x.oiChg!=null?" ("+fmtPct(x.oiChg)+")":""):"—"],
+    ["Карта ликвидаций ↑ шорты / ↓ лонги", x.liq?(fmtMoney(x.liq.up)+" / "+fmtMoney(x.liq.down)+" · "+(x.liq.ws?"WS "+x.liq.upN+"/"+x.liq.downN:"модель")):"—"],
     ...mtfRow
   ].map(p=>"<div><span>"+p[0]+"</span><b>"+p[1]+"</b></div>").join("");
   const pc=x.signal==="LONG"?"var(--green)":x.signal==="SHORT"?"var(--red)":"var(--muted)";
   $("d-plan").innerHTML=[
     ["Вход",fmtPrice(x.price),""],
-    ["Стоп (1.5 ATR)",fmtPrice(x.sl),"var(--red)"],
-    [x.signal==="SHORT"?"Цель (3 ATR)":"Цель (3 ATR)",fmtPrice(x.tp),pc]
+    ["Стоп-лосс","не ставим","var(--muted)"],
+    [((x.signal==="SHORT"?x.price<3:x.price<1)?"Триггер +$"+TP_NET_USD.toFixed(0)+" чистыми":(x.signal==="SHORT"?"Триггер −$":"Триггер +$")+TRIGGER_STEP_USD.toFixed(0)+" к цене"),fmtPrice(trailParams(x.price,ENTRY_NOTIONAL_BASE/x.price,x.signal==="SHORT"?-1:1).tpPx),"var(--green)"],
+    ["Трейлинг (от пика)",fmtPrice(trailParams(x.price,ENTRY_NOTIONAL_BASE/x.price,x.signal==="SHORT"?-1:1).dist),"var(--yellow)"]
   ].map(p=>"<div><span>"+p[0]+"</span><b style=\"color:"+(p[2]||"var(--txt)")+"\">"+p[1]+"</b></div>").join("");
   state.detail=x; updateRiskCalc(x);
   $("d-why").innerHTML=x.factors.map(f=>{
@@ -1182,16 +2392,22 @@ async function scan(){
         state.btc={signal:ba.signal,score:ba.score,price:ba.price};
       }
     }catch(e){}
-    const out=[]; let done=0;
-    const pool=6;
-    for(let start=0;start<ticks.length;start+=pool){
-      const chunk=ticks.slice(start,start+pool);
+    // торгуем только активные альткоины: без тяжёлых кэпов, с ходом >= MIN_MOVE24% и оборотом >= $5M
+    const tradeTicks=ticks.filter(t=>!HEAVY.has(t.symbol) && Math.abs(Number(t.change)||0)>=MIN_MOVE24 && Number(t.turnover)>=MIN_TURNOVER_USD);
+    const AUTO=mtfAutoOn();
+    const tfs=AUTO?["15","60","240"]:[...new Set([state.tf,"60","240"])]; // старшие ТФ нужны для проверки дна/пика
+    const outAll=[]; let done=0;
+    const pool=6; // до 18 параллельных запросов к Bybit: не упираемся в лимит 20 req/s
+    for(let start=0;start<tradeTicks.length;start+=pool){
+      const chunk=tradeTicks.slice(start,start+pool);
       await Promise.all(chunk.map(async t=>{
-        try{
-          const c=(await getKlines(t.symbol,state.tf,120)).slice(0,-1); // только закрытые свечи
-          if(c.length<=50) throw new Error("short history");
-          const a=analyze(c,t,t.price);
-          if(state.mtf){
+        await Promise.all(tfs.map(async tf=>{
+          try{
+            const c=(await getKlines(t.symbol,tf,120)).slice(0,-1); // только закрытые свечи
+            if(c.length<=50) return;
+            const a=analyze(c,t,t.price);
+            a.tf=tf;
+            if(tf===state.tf && state.mtf){
             a.mtfOk=null;
             const htf=HTF[state.tf], hc=(await getKlines(t.symbol,htf,120)).slice(0,-1);
             if(hc.length>50){
@@ -1207,14 +2423,55 @@ async function scan(){
                 a.sl=a.price-1.5*a.atr; a.tp=a.price+1.5*a.atr;
               }
             }
-          }
-          out.push(a);
-        }catch(e){ /* пропускаем монету */ }
+            }
+            a.liq=liqHeat(a);
+            outAll.push(a);
+          }catch(e){ /* пропускаем */}
+        }));
         done++;
       }));
-      $("progress").style.width=(15+done/ticks.length*85).toFixed(0)+"%";
-      $("hint").textContent="Просканировано "+done+" из "+ticks.length+"…"+(state.mtf?" (проверка "+TFN[HTF[state.tf]]+")":"");
+      $("progress").style.width=(15+done/tradeTicks.length*85).toFixed(0)+"%";
+      $("hint").textContent="Просканировано "+done+" из "+tradeTicks.length+" активных…"+(AUTO?" (авто-ТФ 15м+1Ч+4Ч)":state.mtf?" (проверка "+TFN[HTF[state.tf]]+")":"");
     }
+    // по одной записи на монету: предпочитаем ТФ с готовым входом «от дна», иначе сильнейший скор
+    const best={};
+    for(const a of outAll){
+      const cur=best[a.symbol];
+      const rank=x=>(bottomSetup(x)?1000:0)+Math.abs(x.score);
+      if(!cur||rank(a)>rank(cur)) best[a.symbol]=a;
+    }
+    const out=Object.values(best);
+    // позиционирование Bybit: крайности лонг/шорт аккаунтов + динамика OI как контр-фактор
+    if(!BYBIT_DOWN && !posOff()){
+      for(let st=0;st<out.length;st+=6){
+        await Promise.all(out.slice(st,st+6).map(async a=>{
+          const p=await getPositioning(a.symbol,a.tf||state.tf);
+          if(!p) return;
+          a.pos=p;
+          const dev=p.ratio-0.5;
+          let adj=clamp(-dev*40,-12,12);
+          adj=clamp(adj*(1+clamp(p.oiChg/10,-0.5,0.5)),-12,12);
+          if(a.signal!=="WAIT" && Math.abs(a.score)>=30){
+            a.score=clamp(Math.round(a.score+adj),-100,100);
+            a.signal=a.score>=LIVE_MIN?"LONG":a.score<=-LIVE_MIN?"SHORT":"WAIT";
+            a.confidence=Math.round(Math.abs(a.score));
+          }
+          a.factors.push({n:"Позиционирование",c:Math.round(adj),
+            d:"Аккаунты: "+(p.ratio*100).toFixed(0)+"% лонг ("+(p.chg>=0?"+":"")+p.chg.toFixed(0)+"% к среднему) · OI "+(p.oiChg>=0?"+":"")+p.oiChg.toFixed(1)+"% → поправка "+(adj>=0?"+":"")+adj.toFixed(0)});
+        }));
+      }
+    }
+    // тепловая карта ликвидаций: реальные ликвидации из WS + расчётная модель по объёму и OI
+    for(const a of out){
+      a.liq=liqHeat(a);
+      if(a.liq.ready){
+        a.factors.push({n:"Карта ликвидаций",c:Math.round(a.liq.score),
+          d:"Шорт-ликвидации выше ("+(a.liq.ws?a.liq.upN+" событий":"модель")+"): магнит вверх ~"+fmtMoney(a.liq.up)+
+            " · лонг-ликвидации ниже: "+fmtMoney(a.liq.down)+" → "+(a.liq.score>=0?"потенциал роста выше":"риск каскада вниз")});
+      }
+    }
+    liqWsStart();
+    if(LIQ_WS && LIQ_WS.readyState===1){ try{ liqWsSubscribe(LIQ_WS,out.map(a=>a.symbol)); }catch(e){} }
     // изменение открытого интереса относительно прошлого скана (информация)
     try{
       const prev=JSON.parse(localStorage.getItem("bybit_oi_snap")||"{}"), now={};
@@ -1225,14 +2482,32 @@ async function scan(){
       }
       localStorage.setItem("bybit_oi_snap",JSON.stringify(now));
     }catch(e){}
+    // тренд рынка (BTC) для фильтра входов: 1H + 1D
+    try{
+      const btTick=ticks.find(t=>t.symbol==="BTCUSDT")||{symbol:"BTCUSDT",price:0,funding:0,change:0,turnover:0};
+      const bt={};
+      for(const tf of ["60","240","D"]){
+        const bc=(await getKlines("BTCUSDT",tf,120)).slice(0,-1);
+        if(bc.length<=50) continue;
+        const px=btTick.price||bc[bc.length-1].close;
+        const ba=analyze(bc,btTick,px,false);
+        bt[tf]={signal:ba.signal,score:ba.score};
+      }
+      if(Object.keys(bt).length) state.btcTrend=bt;
+    }catch(e){}
     state.data=out; updateStats(); render(); saveHistory();
     if(!BG_MODE) out.forEach(notify);
     // В APK торгует только фоновый сервис (BG_MODE), UI лишь показывает его состояние.
-    if(BG_MODE || !NATIVE){ if(BG_MODE) state.trader=loadTrader(); traderTick(out); }
+    if(BG_MODE || !NATIVE){ if(BG_MODE) state.trader=loadTrader(); traderTick(out,true); }
     else state.trader=loadTrader();
+    try{ const px={}; ticks.forEach(t=>px[t.symbol]=t.price); bbChaseLimit(px); }catch(e){}
     renderTrader();
+    // в фоне регулярно сверяем позиции/ордера с Bybit, чтобы подхватывать срабатывания стопов
+    if(BG_MODE && state.bybit && state.bybit.key && state.bybit.secret){ bbReconcile(); bbRefreshClosed(); }
+    // раз в 10 сек подтягиваем баланс демо-счёта Bybit и выравниваем по нему бумажный счёт
+    if(state.bybit&&state.bybit.key&&Date.now()-(state.bybit.eqTs||0)>10000){ state.bybit.eqTs=Date.now(); bbRefreshEquity(); }
     $("s-time").textContent=fmtTime(new Date());
-    $("hint").textContent="Готово: "+out.length+" монет"+(state.mtf?" · МТФ "+TFN[state.tf]+"/"+TFN[HTF[state.tf]]:"")+" · источник: "+DATA_SOURCE+(out.some(a=>a.mover)?" · 🔥 активных (движение 24ч): "+out.filter(a=>a.mover).length:"")+". Нажми на строку для разбора.";
+    $("hint").textContent="Готово: "+out.length+" активных альткоинов (|24ч| ≥ "+MIN_MOVE24+"%, без топ-10 кэпов)"+(state.mtf?" · МТФ "+TFN[state.tf]+"/"+TFN[HTF[state.tf]]:"")+" · источник: "+DATA_SOURCE+(out.some(a=>a.mover)?" · 🔥 movers: "+out.filter(a=>a.mover).length:"")+". Нажми на строку для разбора.";
     if(!out.length) showErr("Не удалось загрузить свечи ни с Bybit, ни с запасного Binance. Проверь интернет и попробуй ещё раз.");
   }catch(e){
     showErr("Ошибка подключения ("+DATA_SOURCE+"): "+e.message+". Проверь интернет и попробуй ещё раз.");
@@ -1384,6 +2659,31 @@ async function findCustom(){
 }
 
 /* ---------- события ---------- */
+state.bybit=loadBB();
+$("bb-hist-filter").onclick=e=>{
+  const b=e.target.closest("button[data-v]"); if(!b) return;
+  bbHistFilter=b.dataset.v;
+  [...$("bb-hist-filter").children].forEach(x=>x.classList.toggle("on",x===b));
+  renderBB();
+};
+$("bb-connect").onclick=()=>bbConnect();
+$("bb-reset-hist").onclick=()=>bbResetHistory();
+$("bb-cap").onchange=()=>{ const B=state.bybit; B.capUsd=Math.max(0,Number($("bb-cap").value)||0); saveBB(); bbRefreshEquity(); };
+$("bb-limit").onclick=()=>{ const m=entryMode(); setEntryMode(m==="market"?"limit":m==="limit"?"split":"market"); renderBB(); };
+$("bb-order").onclick=()=>{
+  const B=state.bybit;
+  if(!mirrorOn() && !B.key){ $("bb-status").textContent="Сначала введи демо-ключи и подключись."; return; }
+  try{ localStorage.setItem(MIRROR_KEY, mirrorOn()?"0":"1"); }catch(e){}
+  B.enabled=mirrorOn(); saveBB(); renderBB();
+  $("bb-status").textContent=mirrorOn()?"Сделки трейдера будут дублироваться в Bybit демо.":"Отправка сделок в Bybit демо выключена.";
+};
+$("bb-conn").onclick=()=>{
+  const on=bybitOn();
+  try{ localStorage.setItem(CONN_KEY, on?"0":"1"); }catch(e){}
+  renderBB();
+  if(on){ $("bb-status").textContent="Bybit отключён — трейдер торгует только виртуально."; }
+  else { bbConnect(); }
+};
 $("refresh").onclick=scan;
 $("back").onclick=()=>{ $("detail").classList.remove("open"); $("main").style.display="block"; };
 $("openhist").onclick=showHistory;
@@ -1399,11 +2699,42 @@ $("opentrader").onclick=async ()=>{
 };
 $("td-back").onclick=()=>{ $("traderDetail").classList.remove("open"); $("traderPanel").classList.add("open"); window.scrollTo(0,0); };
 $("tr-back").onclick=()=>{ $("traderPanel").classList.remove("open"); $("main").style.display="block"; };
-$("tr-toggle").onclick=()=>{ state.trader.enabled=!state.trader.enabled; saveTrader(); renderTrader(); };
-$("tr-hedge").onclick=()=>{ state.trader.hedge=state.trader.hedge===false?true:false; saveTrader(); renderTrader(); };
-$("tr-fast").onclick=()=>{ state.trader.fast=state.trader.fast===true?false:true; saveTrader(); renderTrader(); };
-$("tr-risk").onchange=e=>{ state.trader.riskPct=+e.target.value; saveTrader(); };
-$("tr-max").onchange=e=>{ state.trader.maxPos=+e.target.value; saveTrader(); };
+$("tr-toggle").onclick=()=>{ try{ localStorage.setItem(ENABLE_KEY, tradeEnabled()?"0":"1"); }catch(e){} renderTrader(); };
+$("tr-rev").onclick=()=>{ const c=revCfg(); c.enabled=!c.enabled; saveRevCfg(c); renderTrader(); };
+$("tr-notify").onclick=()=>{ try{ localStorage.setItem(NOTIFY_KEY, notifyOn()?"0":"1"); }catch(e){} renderTrader(); };
+function virtShow(){ try{ return localStorage.getItem("bybit_virt_show_v1")!=="0"; }catch(e){ return true; } }
+function applyVirt(){
+  const el=$("virt-block"); if(el) el.style.display=virtShow()?"block":"none";
+  const b=$("tr-virt"); if(b) b.textContent="Виртуальные: "+(virtShow()?"скрыть":"показать");
+}
+$("tr-virt").onclick=()=>{ try{ localStorage.setItem("bybit_virt_show_v1", virtShow()?"0":"1"); }catch(e){} applyVirt(); };
+applyVirt();
+$("tr-export").onclick=()=>{
+  let tr=state.trader;
+  try{ const v=JSON.parse(localStorage.getItem(TKEY)||"null"); if(v) tr=v; }catch(e){}
+  $("tr-backup").value=JSON.stringify({v:1,ts:Date.now(),trader:tr,be:beCfg(),since:histSince(),capUsd:state.bybit&&state.bybit.capUsd,startCash:START_CASH});
+  $("tr-backup-msg").textContent="Скопируй текст и сохрани (ключи не выгружаются).";
+};
+$("tr-import-backup").onclick=()=>{
+  try{
+    const o=JSON.parse($("tr-backup").value||"null");
+    if(!o||typeof o!=="object"||!o.trader||typeof o.trader.cash!=="number") throw new Error("в тексте нет состояния трейдера");
+    state.trader={...o.trader};
+    try{ localStorage.setItem(TKEY,JSON.stringify(state.trader)); }catch(e){}
+    if(o.be) saveBeCfg(o.be);
+    if(o.since) try{ localStorage.setItem(BBSINCE,String(o.since)); }catch(e){}
+    if(o.capUsd&&state.bybit){ state.bybit.capUsd=o.capUsd; saveBB(); }
+    try{ localStorage.setItem("bybit_restore_v1",String(Date.now())); }catch(e){}
+    renderTrader();
+    $("tr-backup-msg").textContent="Импортировано. Фон подхватит в течение 5 секунд.";
+  }catch(e){ $("tr-backup-msg").textContent="Ошибка: "+e.message; }
+};
+$("tr-copy").onclick=async()=>{
+  const ta=$("tr-backup");
+  try{ await navigator.clipboard.writeText(ta.value); $("tr-backup-msg").textContent="Скопировано."; }
+  catch(e){ ta.select(); $("tr-backup-msg").textContent="Текст выделен — скопируй его вручную."; }
+};
+$("tr-max").onchange=e=>{ const c=tradeCfg(); c.maxPos=clamp(+e.target.value,MAX_POS_MIN,MAX_POS_MAX); saveTradeCfg(c); renderTrader(); };
 $("tr-closeall").onclick=()=>{
   const T=state.trader;
   while(T.open.length){ const p=T.open[0]; closePos(p,p.last||p.entry,"Вручную"); T.open.shift(); }
@@ -1415,7 +2746,7 @@ $("tr-import").onclick=async()=>{
     if(!r.ok) throw new Error("HTTP "+r.status);
     const v=await r.json();
     if(!(v && typeof v.cash==="number" && Array.isArray(v.open) && Array.isArray(v.closed))) throw new Error("неверный формат файла бота");
-    state.trader={cash:1000,enabled:true,riskPct:1,maxPos:20,open:[],closed:[],cooldowns:{},...v};
+    state.trader={cash:START_CASH,enabled:true,riskPct:1,maxPos:MAX_POS_DEF,open:[],closed:[],cooldowns:{},...v};
     saveTrader(); renderTrader();
     $("tr-msg").textContent="Импортировано из фонового бота: баланс $"+state.trader.cash.toFixed(2)+", открытых "+state.trader.open.length+", закрытых "+state.trader.closed.length+".";
   }catch(e){
@@ -1426,8 +2757,7 @@ let trResetArm=false;
 $("tr-reset").onclick=e=>{
   if(!trResetArm){ trResetArm=true; e.target.textContent="Точно сбросить? Нажми ещё раз"; setTimeout(()=>{trResetArm=false; e.target.textContent="Сбросить счёт";},4000); return; }
   trResetArm=false; e.target.textContent="Сбросить счёт";
-  const start=state.trader.start||100;
-  state.trader={cash:start,start,enabled:true,hedge:state.trader.hedge!==false,fast:state.trader.fast===true,riskPct:state.trader.riskPct,maxPos:state.trader.maxPos,open:[],closed:[],cooldowns:{},learn:initLearn([]),_v2:1};
+  state.trader={cash:START_CASH,enabled:true,hedge:false,fast:true,riskPct:1,maxPos:clamp(state.trader.maxPos||MAX_POS_DEF,MAX_POS_MIN,MAX_POS_MAX),open:[],closed:[],cooldowns:{},learn:initLearn([]),_v2:1};
   saveTrader(); renderTrader();
 };
 $("bt-export").onclick=exportBacktest;
@@ -1451,6 +2781,13 @@ $("mtf").onclick=()=>{
   $("mtf").style.color=state.mtf?"var(--yellow)":"";
   if(state.data.length){ scan(); }
 };
+function renderMtfAuto(){ $("mtfauto").textContent="Авто-ТФ: "+(mtfAutoOn()?"вкл":"выкл"); $("mtfauto").style.color=mtfAutoOn()?"var(--yellow)":""; }
+$("mtfauto").onclick=()=>{
+  try{ localStorage.setItem(MTFAUTO_KEY, mtfAutoOn()?"0":"1"); }catch(e){}
+  renderMtfAuto();
+  if(state.data.length){ scan(); }
+};
+renderMtfAuto();
 $("thresh").onclick=()=>{
   LIVE_MIN = LIVE_MIN===50 ? 30 : 50;
   $("thresh").textContent="Порог ±"+LIVE_MIN;
@@ -1485,15 +2822,92 @@ $("auto").onclick=()=>{
     $("auto").textContent="Авто: выкл";
   }
   else {
-    state.auto=setInterval(scan,60000);
-    state.priceTimer=setInterval(refreshPrices,20000);
+    state.auto=setInterval(scan,15000);
+    state.priceTimer=setInterval(refreshPrices,2000);
     $("auto").textContent="Авто: вкл"; scan();
   }
 };
+// Переход на стратегию v2 (строго LONG «от дна»): закрываем/чистим legacy-позиции и сбрасываем параметры
+try{
+  if(localStorage.getItem(V2KEY)!=="1"){
+    const T=loadTrader(), savedB=state.bybit;
+    state.bybit=null;
+    for(const p of (T.open||[]).slice()){
+      try{ closePos(p,p.last||p.entry,"переход на стратегию LONG-only v2"); }catch(e){}
+    }
+    state.bybit=savedB;
+    T.open=[]; T.enabled=true; T.fast=true; T.hedge=false; T.maxPos=MAX_POS_DEF;
+    T.cooldowns={}; T.flipCd={}; T.learn=initLearn([]); // чистый старт: старые паузы/серии убытков не блокируют входы
+    localStorage.setItem(TKEY,JSON.stringify(T));
+    localStorage.setItem(TRADECFG_KEY,JSON.stringify({riskPct:1,maxPos:MAX_POS_DEF}));
+    localStorage.setItem(BECFG_KEY,JSON.stringify({enabled:false,pct:0.5,minUsd:0.05}));
+    localStorage.setItem(REVERSE_KEY,JSON.stringify({enabled:true,triggerPct:1.5,scans:3,cooldownMin:5}));
+    try{ localStorage.removeItem(ENABLE_KEY); }catch(e){}
+    localStorage.setItem(V2KEY,"1");
+    state.trader=loadTrader();
+  }
+}catch(e){}
+liqWsStart();
 if(BG_MODE){ // фоновая страница сервиса: без интерфейса, только торговый цикл
   if(document.documentElement) document.documentElement.style.display="none";
-  scan(); setInterval(scan,60000);
-}else scan(); // авто-запуск при открытии
+  let bgFastBusy=false;
+  const bgFastTick=async()=>{
+    if(bgFastBusy) return;
+    bgFastBusy=true;
+    try{
+      const ticks=await getSymbols(500);
+      // живые цены биржевых позиций: текущий PnL и пик каждые 2 секунды
+      const px={}; ticks.forEach(t=>px[t.symbol]=t.price);
+      const B=state.bybit;
+      if(B&&(B.positions||[]).length){
+        B.posPeak=B.posPeak||{};
+        for(const x of B.positions){
+          const m=px[x.symbol]; if(m){ x.mark=m; x.pnl=(m-x.entry)*x.size*(x.side==="LONG"?1:-1); x.feeEst=m*x.size*0.00055; x.pnlNet=x.pnl-x.feeEst; }
+          const k=x.symbol+":"+x.side;
+          B.posPeak[k]=B.posPeak[k]==null?x.pnlNet:Math.max(B.posPeak[k],x.pnlNet);
+        }
+        try{ saveBB(); }catch(e){}
+        renderBB();
+      }
+      bbChaseLimit(px);
+      if(state.trader) traderTick(ticks.map(t=>({...t,score:0,atr:0,atrPct:0,c:[],factors:[]})));
+    }catch(e){}
+    finally{ bgFastBusy=false; }
+  };
+  // подключение Bybit + первый скан, дальше: полный скан раз в 15 сек,
+  // цены/стопы каждые 2 сек, keepalive Bybit каждые 10 сек
+  // сразу применяем жёсткий стоп и лестницу к уже открытым (старым) позициям по сохранённым ценам
+  try{ localStorage.setItem("bybit_bg_hb_v1",String(Date.now())); }catch(e){}
+  setInterval(()=>{ try{ localStorage.setItem("bybit_bg_hb_v1",String(Date.now())); }catch(e){} },2000);
+  traderTick([]);
+  (async()=>{ try{ if(state.bybit&&state.bybit.key&&state.bybit.secret) await bbConnect(true); }catch(e){} scan(); })();
+  setInterval(scan,15000);
+  setInterval(bgFastTick,2000);
+  setInterval(()=>{ bbKeepalive(); },5000); // keepalive каждые 5 сек
+  // если >30 сек нет ответа от Bybit — принудительное переподключение и сверка
+  setInterval(()=>{
+    const B=state.bybit;
+    if(B&&B.key&&B.secret&&bybitOn()&&Date.now()-(B.lastOkTs||0)>30000){
+      bbLog("Bybit: нет ответа >30 сек — принудительное переподключение",false);
+      bbConnect(true).then(ok=>{ if(ok) bbReconcile(); });
+    }
+  },10000);
+  window.addEventListener("online",()=>{ bbKeepalive(); }); // сразу при возврате интернета
+  // если сервис перезапустился — подхватываем свежее состояние из окна/бэкапа
+  window.addEventListener("storage",e=>{
+    try{ if(e.key===TKEY){ state.trader=loadTrader(); renderTrader(); } }catch(err){}
+  });
+}else{
+  // страница интерфейса: обновляемся, когда фоновая страница что-то сохранила
+  window.addEventListener("storage",e=>{
+    try{
+      if(e.key===TKEY){ state.trader=loadTrader(); renderTrader(); }
+      if(e.key===BB_KEY){ state.bybit=loadBB(); renderBB(); }
+    }catch(err){}
+  });
+  (async()=>{ try{ if(state.bybit&&state.bybit.key&&state.bybit.secret) await bbConnect(); }catch(e){} scan(); })(); // авто-запуск при открытии (сначала подключение Bybit, если ключи есть)
+  window.addEventListener("online",()=>{ if(state.bybit&&state.bybit.key&&state.bybit.secret) bbConnect(); });
+}
 </script>
 </body>
 </html>
