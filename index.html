@@ -2949,17 +2949,16 @@ document.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{
 });
 $("rc-bal").oninput=()=>updateRiskCalc();
 $("rc-risk").oninput=()=>updateRiskCalc();
+function autoOn(){ try{ return localStorage.getItem("bybit_auto_refresh_v1")!=="0"; }catch(e){ return true; } }
+function setAutoPref(on){ try{ localStorage.setItem("bybit_auto_refresh_v1",on?"1":"0"); }catch(e){} }
+function startAuto(){ if(state.auto) return; state.auto=setInterval(scan,15000); state.priceTimer=setInterval(refreshPrices,2000); $("auto").textContent="Авто: вкл"; $("auto").style.color="var(--yellow)"; }
 $("auto").onclick=()=>{
   if(state.auto){
     clearInterval(state.auto); state.auto=null;
     if(state.priceTimer){ clearInterval(state.priceTimer); state.priceTimer=null; }
-    $("auto").textContent="Авто: выкл";
+    $("auto").textContent="Авто: выкл"; $("auto").style.color=""; setAutoPref(false);
   }
-  else {
-    state.auto=setInterval(scan,15000);
-    state.priceTimer=setInterval(refreshPrices,2000);
-    $("auto").textContent="Авто: вкл"; scan();
-  }
+  else { setAutoPref(true); startAuto(); scan(); }
 };
 // Переход на стратегию v2 (строго LONG «от дна»): закрываем/чистим legacy-позиции и сбрасываем параметры
 try{
@@ -3039,7 +3038,7 @@ if(BG_MODE){ // фоновая страница сервиса: без инте�
       if(e.key===BB_KEY){ state.bybit=loadBB(); renderBB(); }
     }catch(err){}
   });
-  (async()=>{ try{ if(state.bybit&&state.bybit.key&&state.bybit.secret) await bbConnect(); }catch(e){} scan(); })(); // авто-запуск при открытии (сначала подключение Bybit, если ключи есть)
+  (async()=>{ try{ if(state.bybit&&state.bybit.key&&state.bybit.secret) await bbConnect(); }catch(e){} scan(); if(autoOn()) startAuto(); })(); // авто-запуск при открытии (сначала подключение Bybit, если ключи есть)
   window.addEventListener("online",()=>{ if(state.bybit&&state.bybit.key&&state.bybit.secret) bbConnect(); });
 }
 </script>
